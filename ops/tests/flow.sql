@@ -1,5 +1,9 @@
 -- Transaction-only test in an isolated schema with fake data (see test-sql.mjs).
 create schema fixture;
+create schema test_net;
+create table test_net._http_response(id bigint,status_code int,content text);
+create sequence test_net.requests;
+create function test_net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$select nextval('test_net.requests')$$;
 create table fixture."Listing"(id text primary key,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text,"autoCompletedAt" timestamptz);
 create table fixture."User"(id text primary key,nickname text,"tradeCount" int default 0);
 create table fixture."Game"(id text,"nameKo" text);
@@ -149,4 +153,36 @@ begin
  exception when raise_exception then null; end;
 end $$;
 reset role;
+do $$
+declare t text; first_id bigint; r uuid:=gen_random_uuid(); job jsonb;
+begin
+ select token into t from rltest.server;
+ perform fixture.rl_dispatch(t,'{"publicKey":"fixture"}');
+ perform set_config('rltest.actor','x',true);
+ perform fixture.rl_preferences(true,null);
+ insert into fixture.rl_pulse(owner_id,room,latest,unread) values('x',r,1111,1);
+ perform rltest.wake();
+ assert (select request_id is null from rltest.delivery where room=r);
+ update rltest.delivery set due=now()-interval '1 minute' where room=r;
+ perform rltest.wake();
+ select ticket,request_id into t,first_id from rltest.delivery where room=r;
+ job:=fixture.rl_dispatch(t,'{}')->'jobs'->0;
+ assert job->>'email'='true' and job->>'seq'='1111';
+ begin
+   perform fixture.rl_dispatch(t,'{}');
+   assert false,'ticket reused';
+ exception when raise_exception then null; end;
+ insert into test_net._http_response values(first_id,200,'{"attempts":1,"failed":1}');
+ update fixture.rl_pulse set latest=1112,unread=2 where room=r;
+ update rltest.delivery set due=now()-interval '1 minute' where room=r;
+ perform rltest.wake();
+ select ticket into t from rltest.delivery where room=r;
+ assert fixture.rl_dispatch(t,'{}')->'jobs'->0=job;
+ insert into test_net._http_response select request_id,200,'{"attempts":1,"failed":0}' from rltest.delivery where room=r;
+ update rltest.delivery set due=now()-interval '1 minute' where room=r;
+ perform rltest.wake();
+ assert (select done and attempts=2 and ticket is null from rltest.delivery where room=r);
+ perform fixture.rl_read(r,1112);
+ assert not exists(select from rltest.delivery where room=r);
+end $$;
 select 'ok' as flow, count(*) as events from rltest.messages;

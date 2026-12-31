@@ -282,17 +282,18 @@
     render(listing, myTrade, anyActiveTrade)
   }
 
+  function escapeText(value) {
+    const el = document.createElement('span')
+    el.textContent = value
+    return el.innerHTML
+  }
+
   async function render(l, myTrade, anyActiveTrade) {
     const gameArtUrl = l.game?.artImageUrl ?? ''
     const gameImageUrl = l.game?.imageUrl ?? ''
     const gameName = l.game?.nameKo ?? ''
     const gameEmoji = l.game?.emoji ?? ''
     const serverName = l.server?.nameKo ?? ''
-    const escapeText = value => {
-      const el = document.createElement('span')
-      el.textContent = value
-      return el.innerHTML
-    }
     const nickname = escapeText(l.user?.nickname ?? '익명')
     const username = encodeURIComponent(l.user?.username ?? '')
     const sellerGrade = l.user?.sellerGrade ?? ''

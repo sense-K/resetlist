@@ -76,7 +76,7 @@ begin
    elsif tg_op='DELETE' then
      if old."chatCapacity" is not null or old."chatLocked" or old.status in ('trading','seller_confirmed') then raise exception '거래 중에는 삭제할 수 없어요'; end if;
    elsif new.status is null or new.stock is null or new."publishRequest" is distinct from old."publishRequest"
-       or new."accountUid" is distinct from old."accountUid" or new."autoCompletedAt" is distinct from old."autoCompletedAt"
+       or new."accountUid" is distinct from old."accountUid" or (new."autoCompletedAt" is not null and new."autoCompletedAt" is distinct from old."autoCompletedAt")
        or (old."userId" is distinct from auth.uid()::text and
            (to_jsonb(new)-array['status','updatedAt']) is distinct from (to_jsonb(old)-array['status','updatedAt']))
        or new.id<>old.id or new."userId"<>old."userId" or new."chatLocked"<>old."chatLocked" or new."chatCapacity" is distinct from old."chatCapacity"
@@ -375,7 +375,14 @@ begin
 end $$;
 
 -- Notifications: one private queue, no messages, payment details or emails in client push payload.
-create table rl.delivery(owner_id text,room uuid, latest bigint, queued timestamptz default now(), push_done boolean default false, email_done boolean default false, primary key(owner_id,room));
+-- One request per channel lets the v1 Edge Function's aggregate result acknowledge
+-- exactly one delivery. Keep a stable sequence for Resend idempotency across retries.
+create table rl.delivery(
+ owner_id text,room uuid,channel text check(channel in ('push','email')),latest bigint not null,
+ due timestamptz not null, attempts integer not null default 0, request_id bigint,
+ ticket text unique, claimed boolean not null default false, done boolean not null default false,
+ primary key(owner_id,room,channel)
+);
 create table rl.prefs(owner_id text primary key, email boolean default false, subscription jsonb);
 create table rl.server(id boolean primary key default true check(id), vapid jsonb, token text default gen_random_uuid()::text);
 insert into rl.server(id) values(true);
@@ -383,8 +390,11 @@ create function rl.queue() returns trigger language plpgsql security definer set
 begin
  if new.unread=0 then delete from rl.delivery where owner_id=new.owner_id and room=new.room;
  elsif tg_op='INSERT' or new.unread>old.unread then
-   insert into rl.delivery(owner_id,room,latest) values(new.owner_id,new.room,new.latest)
-   on conflict(owner_id,room) do update set latest=excluded.latest;
+   insert into rl.delivery(owner_id,room,channel,latest,due)
+   select new.owner_id,new.room,'push',new.latest,now() from rl.prefs where owner_id=new.owner_id and subscription is not null
+   union all
+   select new.owner_id,new.room,'email',new.latest,now()+interval '5 minutes' from rl.prefs where owner_id=new.owner_id and email
+   on conflict do nothing;
  end if;
  return new;
 end $$;
@@ -410,27 +420,52 @@ grant execute on function public.rl_preferences(boolean,jsonb) to authenticated;
 create function public.rl_dispatch(p_token text,p_keys jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare keys jsonb; jobs jsonb:='[]'; j record;
 begin
- update rl.server set vapid=coalesce(vapid,p_keys) where token=p_token returning vapid into keys;
- if keys is null then raise exception 'unauthorized'; end if;
- for j in select d.*,p.subscription,p.email from rl.delivery d join rl.prefs p using(owner_id)
- where (not d.push_done and p.subscription is not null) or (not d.email_done and p.email and d.queued<now()-interval '5 minutes')
- order by d.queued limit 30 for update of d skip locked loop
-   jobs:=jobs||jsonb_build_array(jsonb_build_object('room',j.room,'user',j.owner_id,'sub',case when not j.push_done then j.subscription end,
-     'email',j.email and not j.email_done and j.queued<now()-interval '5 minutes','seq',j.latest));
-   update rl.delivery set push_done=true,email_done=email_done or j.queued<now()-interval '5 minutes' where room=j.room and owner_id=j.owner_id;
- end loop;
+ -- The bootstrap ticket is invalidated as soon as the Edge Function initializes VAPID.
+ update rl.server set vapid=p_keys,token=gen_random_uuid()::text where token=p_token and vapid is null returning vapid into keys;
+ if not found then
+   update rl.delivery set claimed=true where ticket=p_token and not claimed and not done and due>now() returning * into j;
+   if not found then raise exception 'unauthorized'; end if;
+   select vapid into keys from rl.server;
+   select jsonb_build_array(jsonb_build_object('room',j.room,'user',j.owner_id,
+     'sub',case when j.channel='push' then subscription end,'email',j.channel='email','seq',j.latest))
+   into jobs from rl.prefs where owner_id=j.owner_id and
+     ((j.channel='push' and subscription is not null) or (j.channel='email' and email));
+   jobs:=coalesce(jobs,'[]');
+ end if;
  return jsonb_build_object('keys',keys,'jobs',jobs);
 end $$;
 revoke all on function public.rl_dispatch(text,jsonb) from public,anon,authenticated;
 grant execute on function public.rl_dispatch(text,jsonb) to service_role;
 
+create function rl.post_alert(ticket text) returns bigint language sql security definer set search_path='' as $$
+ select net.http_post(url:='https://ltcibadxwkupwjikqzik.supabase.co/functions/v1/chat-alerts',
+   headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||'__PUBLIC_ANON_JWT__'),
+   body:=jsonb_build_object('token',ticket),timeout_milliseconds:=25000)
+$$;
 create function rl.wake() returns void language plpgsql security definer set search_path='' as $$
+declare d rl.delivery; k text; response record; success boolean;
 begin
- if exists(select from rl.server where vapid is null) or exists(select from rl.delivery d join rl.prefs p using(owner_id)
- where (not d.push_done and p.subscription is not null) or (not d.email_done and p.email and d.queued<now()-interval '5 minutes')) then
-   perform net.http_post(url:='https://ltcibadxwkupwjikqzik.supabase.co/functions/v1/chat-alerts',
-     headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||'__PUBLIC_ANON_JWT__'),
-     body:=jsonb_build_object('token',(select token from rl.server)),timeout_milliseconds:=25000);
- end if;
+ select token into k from rl.server where vapid is null;
+ if found then perform rl.post_alert(k); return; end if;
+ for d in select * from rl.delivery where not done and due<=now() order by due limit 30 for update skip locked loop
+   if d.request_id is not null then
+     select status_code,content into response from net._http_response where id=d.request_id;
+     success:=false;
+     if response.status_code=200 then
+       begin
+         success:=response.content::jsonb @> '{"attempts":1,"failed":0}'::jsonb;
+       exception when invalid_text_representation then success:=false; end;
+     end if;
+     if success or d.attempts>=3 then
+       update rl.delivery set done=true,ticket=null where request_id=d.request_id;
+       if not coalesce(success,false) then raise warning 'chat notification failed after 3 attempts (%)',d.channel; end if;
+       continue;
+     end if;
+   end if;
+   k:=gen_random_uuid()::text;
+   update rl.delivery set ticket=k,claimed=false,request_id=rl.post_alert(k),attempts=attempts+1,
+     due=now()+interval '2 minutes'*(attempts+1)
+     where owner_id=d.owner_id and room=d.room and channel=d.channel;
+ end loop;
 end $$;
 select cron.schedule('rl-unread-alerts','* * * * *','select rl.wake()');

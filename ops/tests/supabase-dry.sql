@@ -1,10 +1,5 @@
 -- Run from the repository root with psql. This file always rolls back.
-\set ON_ERROR_STOP on
-select :'USER'='postgres.ltcibadxwkupwjikqzik' or :'HOST'='db.ltcibadxwkupwjikqzik.supabase.co' as correct_project \gset
-\if :correct_project
-\else
- select 1/0;
-\endif
+\i ops/sql/check-chat-project.sql
 begin;
 set local lock_timeout='1500ms';
 set local statement_timeout='6s';
@@ -16,7 +11,7 @@ insert into public."Listing"(id,"userId","serverId","gameId",price,status,stock,
 values(:'legacy',:'seller',:'server',:'game',20000,'trading',1,now(),'test-only');
 insert into public."Trade"(id,"listingId","buyerId","sellerId",type,status) values(:'legacy',:'legacy',:'buyer',:'seller','normal','active');
 \echo ::notice::Synthetic accounts ready
-\i ops/sql/direct-chat.sql
+\i ops/sql/prepare-chat.sql
 select 1/(not has_column_privilege('anon','public."Listing"','accountUid','select') and not has_column_privilege('authenticated','public."Listing"','kakaoOpenChatUrl','select'))::int;
 set local role anon;
 select count(id) as public_count from public."Listing" where status='active' \gset
@@ -57,5 +52,8 @@ update public."Listing" set status='sold' where id=:'legacy';
 select 1/(exists(select from public."Listing" where id=:'legacy' and status='sold'))::int;
 reset role;
 select 1/(exists(select from rl.rooms where id=:'room' and stage='done' and bank is null and sent_at is not null))::int;
+select rl.wake();
+select 1/(exists(select from net.http_request_queue where url='https://ltcibadxwkupwjikqzik.supabase.co/functions/v1/chat-alerts'))::int;
+\echo ::notice::Notification request queued for rollback
 rollback;
 \echo ::notice::Legacy completion and rollback passed
