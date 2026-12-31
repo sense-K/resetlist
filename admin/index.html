@@ -251,6 +251,26 @@
   @media(max-width:700px){ .game-import-actions,.game-import-status-row { grid-template-columns:1fr; } }
   </style>
 <link rel="stylesheet" href="/css/pages.css">
+<style>
+  #radar-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}
+  #radar-list article {border:1px solid #d7e5ff;border-radius:18px;padding:18px;background:linear-gradient(145deg,#eff5ff,#fff 55%);overflow-wrap:anywhere}
+  #radar-list h3 {font-size:18px;margin:10px 0;color:#19284d}
+  #radar-list b,#radar-count {color:#3458ee}
+  #section-radar p,#radar-list span {font-size:13px;color:#576880;line-height:1.7}
+  #radar-list a {font-size:13px;color:#3458ee}
+  #radar-list .btn-black {background:#3552ec;border-radius:10px}
+  #catalog-panel { background:linear-gradient(130deg,#f1f6ff,#fff 65%);border:1px solid #ccdeff;border-radius:20px;scroll-margin:24px;color:#223560;overflow-wrap:anywhere }
+  .catalog-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+  #catalog-panel .btn-black,#catalog-create .btn-black {background:#3552ec;color:white;padding:10px 16px;border-radius:12px}
+  #catalog-panel select,.catalog-row input {max-width:100%;background:white;padding:10px;border:1px solid #cfddf4;border-radius:10px}
+  .catalog-row input {flex:1 1 220px}
+  #catalog-panel p,#catalog-create p,#catalog-summary {font-size:13px;color:#516189;line-height:1.8}
+  #catalog-panel .catalog-warn {color:#b44431}
+  #catalog-panel ul {max-height:250px;overflow:auto;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));padding:4px}
+  #catalog-panel li {list-style:none;background:white;border-radius:10px;padding:8px}
+  #catalog-panel img {width:36px;height:36px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px}
+  #catalog-panel details,#catalog-create details {font-size:13px;margin:12px 0;cursor:pointer}
+</style>
 </head>
 <body>
 
@@ -263,6 +283,7 @@
     </a>
     <nav class="admin-nav">
       <div class="admin-nav-label">콘텐츠</div>
+      <button class="admin-nav-item" onclick="showSection('radar')">✦ 신작 대시보드 <b id="radar-count"></b></button>
       <button class="admin-nav-item active" onclick="showSection('games')">🎮 게임 관리</button>
       <button class="admin-nav-item" onclick="showSection('servers')">🗺 서버 관리</button>
       <button class="admin-nav-item" onclick="showSection('characters')">⭐ 캐릭터 관리</button>
@@ -277,22 +298,62 @@
   <!-- 메인 -->
   <main class="admin-main">
 
+    <div class="admin-section" id="section-radar">
+      <div class="section-title">신작 대시보드</div>
+      <div class="admin-card">
+        <div class="admin-card-title">PC · 모바일 출시 후보</div>
+        <p id="radar-time" aria-live="polite"></p>
+        <div class="catalog-row">
+          <select id="radar-filter" onchange="radar.render()" aria-label="신작 필터">
+            <option>전체</option><option>안 읽음</option><option>출시</option><option>출시 예정</option><option>PC</option><option>모바일</option><option>숨김</option>
+          </select>
+          <button class="btn-sm btn-gray" onclick="radar.load()">새로고침</button>
+        </div>
+        <p>최근 60일과 향후 120일의 일정, 날짜 미정인 Steam 후보를 모아요. 출시일과 국내 서비스 여부는 원문에서 확인해 주세요.</p>
+      </div>
+      <div id="radar-list"></div>
+    </div>
     <!-- 게임 관리 -->
     <div class="admin-section active" id="section-games">
       <div class="section-title">게임 관리</div>
-      <div class="admin-card">
-        <div class="admin-card-title">새 게임 추가</div>
+      <div class="admin-card" id="catalog-create">
+        <div class="admin-card-title">01　새 게임 등록</div>
         <div class="inline-form">
           <input type="text" id="new-game-nameko" placeholder="게임 이름 (한국어)" style="width:140px;">
           <input type="text" id="new-game-nameen" placeholder="게임 이름 (영문, 예: Genshin Impact)" style="width:180px;">
           <input type="text" id="new-game-slug" placeholder="slug (영문, 예: genshin)" style="width:140px;">
           <input type="text" id="new-game-emoji" placeholder="이모지" style="width:70px;">
           <input type="text" id="new-game-image" placeholder="앱 아이콘 이미지 URL" style="width:240px;">
-          <button class="btn-sm btn-black" onclick="addGame()">+ 추가</button>
+          <input id="new-game-servers" placeholder="서버명 (쉼표로 구분, 기본 통합)">
+        </div>
+        <div class="catalog-row">
+          <label><input type="checkbox" id="catalog-auto"> 캐릭터 도감 자동 탐색</label>
+          <p id="catalog-connection" role="status">수집기 연결 확인 중…</p>
+          <button class="btn-sm btn-black" onclick="catalog.create(this)">비공개 등록 후 캐릭터 설정 →</button>
+        </div>
+        <p>게임과 서버를 먼저 만들고 캐릭터를 확인한 뒤 공개하세요. 자동 탐색을 끄면 직접 등록으로 이동해요.</p>
+        <details><summary>직접 도감 연결 (선택)</summary>
+          <div class="catalog-row"><input type="url" id="new-game-url" placeholder="한국어 JSON 주소"><input type="url" id="new-game-backup" placeholder="예비 JSON 주소"></div>
+        </details>
+      </div>
+      <div class="admin-card" id="catalog-panel">
+        <div class="admin-card-title">02　캐릭터 자동화</div>
+        <span id="catalog-summary" aria-live="polite"></span>
+        <div class="catalog-row" id="catalog-tasks" aria-label="확인할 도감"></div>
+        <div class="catalog-row"><select id="catalog-pick" aria-label="자동화 게임" onchange="catalog.pick()"></select>
+          <button class="btn-sm btn-gray" onclick="catalog.refresh()">새로고침</button>
+        </div>
+        <p>처음에는 출처와 후보를 확인하세요. 승인한 게임은 매일 오전 5시부터 순차 갱신해요. 직접 등록한 항목은 삭제하지 않아요.</p>
+        <details id="catalog-config"><summary>수집 주소 설정</summary>
+          <p>주소를 비우면 기본 도감을 찾습니다. 직접 연결할 때는 한국 서버에 출시된 캐릭터의 공개 HTTPS JSON 배열을 사용하세요. 주소 변경은 미리보기부터 적용돼요.</p>
+          <code>[{"id":"101","nameKo":"유나","tier":"S","imageUrl":"https://example.org/yuna.webp"}]</code>
+          <div class="catalog-row"><input type="url" id="catalog-url" placeholder="기본 JSON 주소"><input type="url" id="catalog-backup" placeholder="예비 JSON 주소"></div>
+        </details>
+        <div id="catalog-details" aria-live="polite">
         </div>
       </div>
       <div class="admin-card">
-        <div class="admin-card-title">게임 목록</div>
+        <div class="admin-card-title">03　게임 목록 · 공개 관리</div>
         <table class="admin-table">
           <thead>
             <tr>
@@ -347,13 +408,13 @@
           <div class="game-import-title">
             <span class="game-emoji">🤖</span>
             <span>자동 동기화 기록</span>
-            <span class="game-source">매일 05:00 자동 실행 · 원신/스타레일/젠레스/명조/에픽세븐/블루아카</span>
+            <span class="game-source">게임 관리에서 도감 연결과 자동 갱신 설정</span>
           </div>
         </div>
         <div id="auto-sync-status" style="font-size:13px;color:#64748b;padding:4px 0 2px;">불러오는 중...</div>
         <div style="font-size:11.5px;color:#94a3b8;margin-top:8px;">
           신규가 등록된 날은 <b style="color:#16a34a;">초록색으로 게임과 캐릭터 이름</b>이, 실패한 날은 <b style="color:#dc2626;">빨간색으로 이유</b>가 남아요.
-          즉시 전체 실행: GitHub → Actions → "Auto Character Sync" → Run workflow
+          게임 관리에서 개별 수집과 이미지 복구를 요청할 수 있어요.
         </div>
       </div>
 
@@ -382,9 +443,10 @@
           const html = batches.slice(0, 45).map(b => {
             const errs = b.rows.filter(r => r.error)
             const adds = b.rows.filter(r => !r.error && r.added > 0)
-            const waits = b.rows.filter(r => !r.error && !(r.added > 0) && (r.detail?.deferred || []).length > 0)
-            const quiet = b.rows.length - errs.length - adds.length - waits.length
+            const waits = b.rows.filter(r => !r.error && (r.detail?.deferred || []).length > 0)
+            const quiet = b.rows.filter(r=>!r.error&&!r.added&&!r.updated&&!r.detail?.deferred?.length).length
             const parts = []
+            for(const r of b.rows.filter(r=>r.updated)) parts.push(escT(r.game)+' 갱신 '+Number(r.updated))
             for (const r of adds) {
               const names = (r.detail?.added || []).slice(0, 10).map(escT).join(', ')
               parts.push(`<span style="color:#16a34a;font-weight:700;">${escT(r.game)} +${r.added}</span>` +
@@ -393,7 +455,7 @@
             for (const r of waits) {
               // 소스엔 올라왔는데 이미지가 아직 없어 다음 날 다시 보는 캐릭터 — 실패가 아니다
               const d = r.detail.deferred
-              parts.push(`<span style="color:#d97706;font-weight:700;">⏸ ${escT(r.game)} 이미지 대기 ${d.length}</span>` +
+              parts.push(`<span style="color:#d97706;font-weight:700;">⏸ ${escT(r.game)} 보류 ${d.length}</span>` +
                 ` <span style="color:#92400e;">(${d.slice(0, 5).map(escT).join(', ')}${d.length > 5 ? ' …' : ''})</span>`)
             }
             for (const r of errs) {
@@ -567,17 +629,14 @@
       </div>
 
       <div class="admin-card">
-        <div class="admin-card-title">새 캐릭터 추가</div>
+        <div class="admin-card-title">새 캐릭터 추가　<button class="btn-sm btn-gray" onclick="showSection('games');document.querySelector('#catalog-panel').scrollIntoView()">게임 관리로 돌아가기</button></div>
         <div class="inline-form" style="margin-bottom:8px;">
           <select id="char-game-select" style="width:160px;" onchange="loadCharsForGame()">
             <option value="">게임 선택</option>
           </select>
           <input type="text" id="new-char-name" placeholder="캐릭터 이름" style="width:150px;">
-          <select id="new-char-tier" style="width:90px;">
-            <option value="S">S 티어</option>
-            <option value="A">A 티어</option>
-            <option value="B">B 티어</option>
-          </select>
+          <input id="new-char-tier" list="catalog-tiers" placeholder="등급 / 분류" style="width:125px;">
+          <datalist id="catalog-tiers"><option>S</option><option>A</option><option>B</option><option>SSR</option><option>5성</option></datalist>
           <input type="text" id="new-char-image" placeholder="이미지 URL (선택)" style="width:260px;">
           <button class="btn-sm btn-black" onclick="addCharacter()">+ 추가</button>
         </div>
@@ -741,6 +800,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
+<script src="/admin/catalog.js"></script>
+<script src="/admin/radar.js"></script>
 <script>
   let allGames = []
   let selectedServerGameId = null
@@ -752,19 +813,22 @@
     document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'))
     document.querySelectorAll('.admin-nav-item').forEach(b => b.classList.remove('active'))
     document.getElementById('section-' + name).classList.add('active')
-    event.currentTarget.classList.add('active')
-    if (name === 'games') loadGames()
+    document.querySelector(`.admin-nav-item[onclick="showSection('${name}')"]`)?.classList.add('active')
+    if (name === 'games') loadGames(selectedCharGameId ? selectedCharGameId+'/character' : undefined)
+    if (name === 'radar') radar.load()
     if (name === 'servers') { loadGamesForSelects(); loadServers() }
-    if (name === 'characters') { loadGamesForSelects(); }
+    if (name === 'characters') { catalog.selectReady=loadGamesForSelects(); loadAutoSyncStatus() }
     if (name === 'currencies') { loadGamesForSelects(); }
     if (name === 'listings') loadAdminListings()
     if (name === 'stats') loadStats()
   }
 
   // ===== 게임 로드 =====
-  async function loadGames() {
+  async function loadGames(focus) {
     const { data: games } = await db.from('Game').select('*').order('nameKo')
     allGames = games ?? []
+    await catalog.refresh(allGames,focus)
+    radar.load()
     const tbody = document.getElementById('games-table-body')
     if (!games || games.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="5">등록된 게임이 없어요</td></tr>'
@@ -784,6 +848,7 @@
           <span class="badge ${g.isActive ? 'badge-green' : 'badge-gray'}">${g.isActive ? '활성' : '비활성'}</span>
         </td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-sm btn-gray" onclick="catalog.open('${g.id}')">캐릭터 설정</button>
           <button class="btn-sm btn-gray" onclick="editGameImage('${g.id}', '${g.imageUrl ?? ''}', 'imageUrl', '앱 아이콘')">앱 아이콘</button>
           <button class="btn-sm btn-gray" onclick="editGameImage('${g.id}', '${g.artImageUrl ?? ''}', 'artImageUrl', '카드 배경')">카드 배경</button>
           <button class="btn-sm btn-gray" onclick="editGameInfo('${g.id}', '${g.nameKo}', '${g.nameEn ?? ''}', '${g.slug}', '${g.emoji ?? ''}')">수정</button>
@@ -792,23 +857,6 @@
         </td>
       </tr>
     `).join('')
-  }
-
-  async function addGame() {
-    const nameKo = document.getElementById('new-game-nameko').value.trim()
-    const nameEn = document.getElementById('new-game-nameen').value.trim()
-    const slug = document.getElementById('new-game-slug').value.trim()
-    const emoji = document.getElementById('new-game-emoji').value.trim()
-    const imageUrl = document.getElementById('new-game-image').value.trim()
-    if (!nameKo || !nameEn || !slug) { alert('한국어 이름, 영문 이름, slug를 모두 입력하세요'); return }
-    const { error } = await db.from('Game').insert({ id: crypto.randomUUID(), nameKo, nameEn, slug, emoji, imageUrl: imageUrl || null, isActive: true, createdAt: new Date().toISOString() })
-    if (error) { alert('추가 실패: ' + error.message); return }
-    document.getElementById('new-game-nameko').value = ''
-    document.getElementById('new-game-nameen').value = ''
-    document.getElementById('new-game-slug').value = ''
-    document.getElementById('new-game-emoji').value = ''
-    document.getElementById('new-game-image').value = ''
-    loadGames()
   }
 
   async function editGameImage(id, currentUrl, field, label) {
@@ -834,7 +882,8 @@
   }
 
   async function toggleGame(id, isActive) {
-    await db.from('Game').update({ isActive: !isActive }).eq('id', id)
+    const {error}=await db.from('Game').update({ isActive: !isActive }).eq('id', id)
+    if(error)return alert(error.message)
     loadGames()
   }
 
@@ -854,7 +903,7 @@
   }
 
   async function loadGamesForSelects() {
-    const { data: games } = await db.from('Game').select('id, nameKo, emoji, imageUrl').order('nameKo')
+    const { data: games } = await db.from('Game').select('id, nameKo, nameEn, slug, isActive, emoji, imageUrl').order('nameKo')
     allGames = games ?? []
 
     // 서버 추가용 select (select는 img 불가 → 이모지 유지)
@@ -879,7 +928,7 @@
 
     if (games && games.length > 0) {
       selectedCharGameId = games[0].id
-      loadCharsForGame()
+      await loadCharsForGame()
     }
 
     // 재화 select
