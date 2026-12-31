@@ -169,3 +169,4 @@ const setup = () => {
   console.error(e)
   process.exitCode = 1
 })
+assert.doesNotMatch(read('_redirects'), /^\/guide\/\s+\S+/m)
