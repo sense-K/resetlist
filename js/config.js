@@ -10,35 +10,19 @@ gtag('js',new Date());gtag('config','G-SQDKTZQYCW');
 
 }
 // ===== Google AdSense =====
-// 광고는 '읽는 페이지'(도감·시세·거래소 목록)에만 붙인다.
-// 거래 등록·로그인·관리 화면에는 스크립트 자체를 불러오지 않는다 —
-// 그래야 애드센스 자동 광고(앵커)까지 같이 막힌다. 거래 흐름에서 오클릭 한 번이면
-// 광고 몇 원 벌자고 거래 하나가 통째로 날아간다.
+// Only original guide content or a measured, non-empty character analysis.
 const ADSENSE = {
   enabled: true,
   client: 'ca-pub-2411291444354261',
-  // 애드센스 → 광고 → '광고 단위 기준' 에서 만든 디스플레이 광고의 슬롯 ID(숫자)를 넣으면 켜진다.
-  // 비어 있으면 그 자리는 아예 렌더되지 않는다 (자동 광고 앵커는 그대로 동작).
-  slots: {
-    content: '6068318504',   // resetlist-본문 — 캐릭터 상세 첫 소제목 앞 / 도감 목록 아래 / 시세표 아래
-    bottom:  '2212833973',   // resetlist-하단 — 푸터 바로 위
-  },
-  // 광고를 일절 넣지 않는 경로 (앞부분 일치)
-  deny: ['/chat','/trade/register', '/trade/bulk', '/auth', '/admin', '/review', '/mypage'],
+  slots: { bottom: '2212833973' },
 }
-
 function adsAllowed() {
   if (!ADSENSE.enabled || !ADSENSE.client) return false
   const p = location.pathname
-  return !ADSENSE.deny.some(d => p === d || p.startsWith(d + '/') || p.startsWith(d + '?'))
+  if (p === '/guide/') return !!document.querySelector('article[data-original-guide]')
+  return /^\/game\/[a-z0-9-]+\/characters\/[^/]+\/?$/.test(p)
+    && !!document.querySelector('[data-market-character][data-analysis-ready="true"]')
 }
-
-// 본문 광고를 넣을 자리 — 위에서부터 처음 맞는 것 하나만 사용한다
-const AD_CONTENT_ANCHORS = [
-  ['.gc-h2', 'before'],       // 캐릭터 상세: 첫 소제목(스킬 등) 앞
-  ['#grid', 'after'],         // 도감 목록 아래
-  ['.price-table', 'after'],  // 시세표 아래
-]
 
 function makeAdUnit(slotKey) {
   const slot = ADSENSE.slots[slotKey]
@@ -60,25 +44,17 @@ function makeAdUnit(slotKey) {
 }
 
 function mountAds() {
-  if (!adsAllowed()) return
+  if (!adsAllowed() || document.getElementById('rl-ad-loader')) return
 
   // 로더는 자동 광고(앵커)에도 필요하므로 슬롯 설정 여부와 무관하게 불러온다
   const s = document.createElement('script')
   s.async = true
+  s.id = 'rl-ad-loader'
   s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE.client
   s.crossOrigin = 'anonymous'
   document.head.appendChild(s)
 
   const placed = []
-
-  // 본문 중간
-  for (const [sel, where] of AD_CONTENT_ANCHORS) {
-    const anchor = document.querySelector(sel)
-    if (!anchor || !anchor.parentNode) continue
-    const unit = makeAdUnit('content')
-    if (unit) { anchor.parentNode.insertBefore(unit, where === 'before' ? anchor : anchor.nextSibling); placed.push(unit) }
-    break
-  }
 
   // 하단 — 푸터 바로 위
   const footer = document.getElementById('footer') || document.getElementById('footer-container')
@@ -170,6 +146,7 @@ function renderNavbar(activePage = '') {
               <a href="/trade/register/" class="nav-dropdown-item">✏️ 판매 등록하기</a>
             </div>
           </div>
+          <a href="/trade/price/" class="muted">시세 비교</a>
           <a href="/contact/" class="muted">문의하기</a>
         </div>
         <a href="/chat/" class="guild-chat" aria-label="채팅">
@@ -202,6 +179,8 @@ function renderNavbar(activePage = '') {
           <a href="/trade/register/" class="mobile-menu-link" style="font-size:14px;padding:8px 0;">✏️ 판매 등록하기</a>
         </div>
         <div class="mobile-menu-divider"></div>
+        <a href="/trade/price/" class="mobile-menu-link">시세 비교</a>
+        <a href="/guide/" class="mobile-menu-link">거래 가이드</a>
         <a href="/contact/" class="mobile-menu-link">문의하기</a>
         <div class="mobile-menu-divider"></div>
         <div class="mobile-menu-actions" id="mobile-menu-actions">
@@ -633,7 +612,8 @@ function renderFooter() {
             <div class="footer-links">
               <a href="/trade/">거래소</a>
               <a href="/trade/register/">판매 등록</a>
-              <a href="/trade/price/">시세</a>
+              <a href="/trade/price/">시세 비교</a>
+              <a href="/guide/">거래 가이드</a>
             </div>
           </div>
           <div class="footer-col">
