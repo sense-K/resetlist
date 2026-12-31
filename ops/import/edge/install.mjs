@@ -26,7 +26,8 @@ async function prompt() {
   }
 }
 async function install() {
-  if (!['prepare', 'start', 'stop'].includes(mode)) throw Error('node install.mjs prepare | start | stop')
+  if (!['prepare', 'probe', 'start', 'stop'].includes(mode))
+    throw Error('node install.mjs prepare | probe | start | stop')
   const token = process.env.SUPABASE_ACCESS_TOKEN || (await prompt())
   if (!token) throw Error('토큰이 비어 있습니다.')
   async function api(path, body) {
@@ -54,7 +55,7 @@ async function install() {
   const [state] = await sql(`select exists(select from cron.job where jobname='rl-catalog') as running,
    exists(select from public."RadarStatus" where id=1) as radar,
    exists(select from vault.decrypted_secrets where name='rl_catalog_token') as prepared`)
-  if (state.running) throw Error('예약이 이미 있습니다. 교체 전 stop을 실행하세요.')
+  if (state.running && mode !== 'probe') throw Error('예약이 이미 있습니다. 교체 전 stop을 실행하세요.')
   if (!state.radar) throw Error('게임 관리 DB 확인 필요')
   let key
   if (mode === 'prepare') {
@@ -99,10 +100,29 @@ async function install() {
   if (!ready) throw Error('수집기 연결 확인 실패. 정기 실행을 시작하지 않았습니다.')
   if (mode === 'prepare') {
     console.log(
-      '함수 및 DB 연결 확인 완료. 기존 Auto Character Sync를 중지하고 실행 중인 작업 종료 후 start를 실행하세요.',
+      '함수 및 DB 연결 확인 완료. 기존 자동화 중지 전에 node install.mjs probe로 원본 연결을 점검하세요.',
     )
     return
   }
+  const result = await fetch('https://' + ref + '.supabase.co/functions/v1/rl-catalog', {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'x-catalog-token': key, 'x-catalog-check': '1', 'x-catalog-probe': '1' },
+    signal: AbortSignal.timeout(90000),
+  })
+  if (!result.ok) throw Error('수집 미리보기 실패 · HTTP ' + result.status)
+  const sample = await result.json()
+  if (sample.result !== 'verified' || !(sample.characters > 0 && sample.imageBytes > 0))
+    throw Error('도감 또는 신작 출처를 확인할 수 없습니다. 예약 변경 없음')
+  console.log(
+    '스타레일 캐릭터',
+    sample.characters,
+    '이미지 변환 바이트',
+    sample.imageBytes,
+    '신작 출처별 조회',
+    sample.radar,
+  )
+  if (mode === 'probe') return
   await sql(file('schedule.sql'))
   const [check] = await sql("select active from cron.job where jobname='rl-catalog'")
   if (!check?.active) throw Error('Cron 상태를 확인하세요.')

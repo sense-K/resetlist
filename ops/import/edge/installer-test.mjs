@@ -9,6 +9,8 @@ global.fetch = async (url, { headers, body }) => {
     assert.equal(headers['x-catalog-token'], key)
     assert.equal(headers.Authorization, undefined)
     assert.equal(headers['x-catalog-check'], '1')
+    if (headers['x-catalog-probe'] === '1')
+      return Response.json({ result: 'verified', characters: 50, imageBytes: 512, radar: { test: 5 } })
     return Response.json({ result: 'ready' })
   }
   assert.equal(headers.Authorization, 'Bearer test-management-key')
@@ -34,7 +36,7 @@ global.fetch = async (url, { headers, body }) => {
   if (query.includes('select active')) return Response.json([{ active: running }])
   return Response.json([])
 }
-for (const step of ['prepare', 'start', 'stop']) {
+for (const step of ['prepare', 'probe', 'start', 'stop']) {
   process.argv[2] = step
   await import('./install.mjs?' + step)
   assert.equal(prepared, true)

@@ -14,7 +14,7 @@ node install.mjs prepare
 
 자동으로 rl-catalog 함수와 임시 데이터 테이블을 만들고 무작위 호출 키를 Edge Secrets와 Vault에 등록합니다. 함수의 인증과 DB 및 이미지 버킷 연결을 확인합니다. 이 단계에서는 정기 수집과 캐릭터 반영이 시작되지 않습니다. 실패하면 기존 예약을 그대로 두세요.
 
-4. 연결 확인 성공 후 [기존 Auto Character Sync](https://github.com/sense-K/resetlist/actions/workflows/auto-sync.yml)의 메뉴에서 Disable workflow를 선택하세요. 실행 중인 작업이 끝났는지 확인하세요. 기존 Docker 수집기나 수동 일괄 가져오기도 동시에 실행하지 마세요.
+4. 기존 수집기가 켜진 상태에서 `node install.mjs probe`를 실행하세요. 스타레일 도감, 이미지 변환, 신작 출처별 조회를 저장 없이 확인합니다. null인 출처는 접속 또는 파싱에 실패한 것입니다. 연결 확인 성공 후 [기존 Auto Character Sync](https://github.com/sense-K/resetlist/actions/workflows/auto-sync.yml)의 메뉴에서 Disable workflow를 선택하세요. 실행 중인 작업이 끝났는지 확인하세요. 기존 Docker 수집기나 수동 일괄 가져오기도 동시에 실행하지 마세요.
 5. 아래 명령을 실행하고 같은 토큰을 입력하세요. 승인된 도감과 이미지의 이용 권한을 확인한 뒤 시작하세요. 필요한 게임만 [관리자](https://resetlist.kr/admin/) 게임 관리에서 활성화하세요.
 
 ```sh

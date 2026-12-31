@@ -92,7 +92,7 @@ async function json(url) {
   if (!r.ok) throw Error('HTTP ' + r.status)
   return r.json()
 }
-const sources = {
+export const sources = {
   '서브컬처 일정표': async () => calendar(await raw('sysilion/subculture-timeline/HEAD/data/games.json')),
   ...Object.fromEntries(
     ['서브컬처', '수집형 RPG', '미소녀'].map((term) => [

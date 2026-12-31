@@ -2,7 +2,7 @@ import { fixture } from '../test/db.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
-import { compress, sourceFetch, tick } from './node_modules/verify.mjs'
+import { compress, sourceFetch, tick, probe } from './node_modules/verify.mjs'
 const original = await sharp({ create: { width: 700, height: 350, channels: 3, background: 'red' } })
   .png()
   .toBuffer()
@@ -14,6 +14,22 @@ assert.equal(info.format, 'webp')
 await assert.rejects(compress(Buffer.from('invalid')))
 await assert.rejects(sourceFetch('https://localhost.local/'))
 await assert.rejects(sourceFetch('https://10.0.0.2/'))
+const input = {
+  roster: async () => [{ nameKo: '별빛', imageUrl: 'https://example.org/card.png' }],
+  get: async () => original,
+  feeds: {
+    one: async () => [1],
+    two: async () => {
+      throw Error()
+    },
+  },
+}
+const sample = await probe(input)
+assert.equal(sample.result, 'verified')
+assert.deepEqual(sample.radar, { one: 1, two: null })
+assert.equal(sample.imageBytes, compressed.length)
+assert.equal((await probe({ ...input, feeds: { one: async () => [] } })).result, 'no-feeds')
+await assert.rejects(probe({ ...input, roster: async () => [] }))
 const db = await fixture()
 await db.exec('create schema rl;' + readFileSync(new URL('stage.sql', import.meta.url), 'utf8'))
 await db.exec(`update "RadarStatus" set due=now()+interval '1 day';

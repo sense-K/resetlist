@@ -1,3 +1,4 @@
+import { probe } from './probe.mjs'
 import { connect } from '../worker.mjs'
 import { tick } from './tick.mjs'
 import { timingSafeEqual, createHash } from 'node:crypto'
@@ -13,6 +14,8 @@ Deno.serve(async (req) => {
     return new Response(null, { status: 403 })
   let db
   try {
+    if (req.headers.has('x-catalog-check') && req.headers.get('x-catalog-check') !== '1')
+      return new Response(null, { status: 400 })
     db = await connect()
     if (req.headers.get('x-catalog-check') === '1') {
       await db.query('select id from "RadarStatus" where id=1')
@@ -24,6 +27,8 @@ Deno.serve(async (req) => {
         redirect: 'error',
       })
       if (!bucket.ok) throw Error('storage unavailable')
+      await bucket.body?.cancel()
+      if (req.headers.get('x-catalog-probe') === '1') return Response.json(await probe())
       return Response.json({ result: 'ready' })
     }
     const result = await tick(db)
