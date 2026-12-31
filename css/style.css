@@ -1,18 +1,27 @@
-/* ===== 리셋리스트 - NC 스타일 ===== */
+/* 리세리스트 · 공통 색상과 글꼴 */
+@font-face {
+  font-family:Guild;
+  src:url(/fonts/guild.woff2) format("woff2");
+  font-display:swap;
+}
 :root {
-  --black: #111111;
+  --display:Guild, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --ink:#101d40;
+  --blue-fill:linear-gradient(120deg,#264ff9,#4340f4);
+  --sky:url(/img/guild/sky.webp);
+  --black:var(--ink);
   --white: #ffffff;
-  --bg: #f8f8f8;
+  --bg: #f4f7ff;
   --card: #ffffff;
-  --text: #111111;
-  --text-muted: #888888;
+  --text: var(--ink);
+  --text-muted: #62718c;
   --text-light: #aaaaaa;
-  --border: #e8e8e8;
-  --primary: #6c47ff;
-  --primary-hover: #5f3ee0;
+  --border: #dfe7f6;
+  --primary: #324ffc;
+  --primary-hover: #1737d9;
   --radius-card: 16px;
-  --radius-btn: 4px;
-  --shadow-card: 0 2px 12px rgba(0,0,0,0.10);
+  --radius-btn: 12px;
+  --shadow-card: 0 6px 22px #274e9912;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -155,7 +164,7 @@ a { text-decoration: none; color: inherit; }
   white-space: nowrap;
   transition: background 0.15s, color 0.15s;
 }
-.nav-admin-btn:hover { background: #6c47ff; color: #fff; border-color: #6c47ff; }
+.nav-admin-btn:hover { background: #324ffc; color: #fff; border-color: #324ffc; }
 
 .navbar-sell-btn {
   background: var(--black);
@@ -310,7 +319,7 @@ a { text-decoration: none; color: inherit; }
   font-weight: 900;
   letter-spacing: 0.5px;
   color: #fff;
-  background: #6c47ff;
+  background: #324ffc;
   padding: 4px 10px;
   border-radius: 999px;
   margin-bottom: 10px;
@@ -322,7 +331,7 @@ a { text-decoration: none; color: inherit; }
   line-height: 1.35;
   word-break: keep-all;
 }
-.update-notice-title b { color: #6c47ff; }
+.update-notice-title b { color: #324ffc; }
 .update-notice-sub {
   font-size: 14px;
   color: var(--text-muted);
@@ -907,7 +916,7 @@ a { text-decoration: none; color: inherit; }
   background: transparent;
 }
 .card-hero.hero-s::after { background: linear-gradient(90deg,#ffb648,#f0700f); }
-.card-hero.hero-a::after { background: linear-gradient(90deg,#a879ff,#6c47ff); }
+.card-hero.hero-a::after { background: linear-gradient(90deg,#a879ff,#324ffc); }
 .card-hero.hero-b::after { background: linear-gradient(90deg,#5eaaff,#2b6fd6); }
 .card-hero.hero-c::after { background: linear-gradient(90deg,#93a2b5,#66748a); }
 
@@ -1358,7 +1367,7 @@ a { text-decoration: none; color: inherit; }
   text-overflow: ellipsis;
 }
 .card-shop-mini .grade {
-  color: #6c47ff;
+  color: #324ffc;
   font-weight: 800;
 }
 
@@ -1384,7 +1393,7 @@ a { text-decoration: none; color: inherit; }
   padding: 1px 5px;
   flex-shrink: 0;
 }
-.card-admin-meta.is-bumped .cam-tag { background: #6c47ff; color: #fff; }
+.card-admin-meta.is-bumped .cam-tag { background: #324ffc; color: #fff; }
 .card-admin-meta .cam-time { font-weight: 700; }
 .card-admin-meta .cam-ago { color: #9b8fc4; }
 
@@ -2683,3 +2692,119 @@ a { text-decoration: none; color: inherit; }
 @media (max-width: 560px) {
   .shop-demo-cta { width: 100%; padding: 14px 20px; }
 }
+
+/* 공통 상단바 및 길드 아이콘 */
+.guild-icon { display:block; width:84px; aspect-ratio:1.1; background:url(/img/guild/tools.webp) left center/300% auto no-repeat; mix-blend-mode:multiply; }
+.guild-icon.cards { background-position:center; }
+.guild-icon.chat { background-position:right center; }
+.navbar { box-shadow:0 3px 18px #173c8410; }
+.navbar-logo,.auth-logo,.footer-logo {
+  display:inline-flex; align-items:center; gap:.3em; font:400 25px/1 var(--display);
+  transform:skew(-7deg); letter-spacing:-.045em; padding-top:.17em;
+}
+.navbar-logo::before,.auth-logo::before,.footer-logo::before {
+  content:""; width:1.35em; height:1.2em; background:url(/favicon.svg) center/contain no-repeat;
+  margin-top:-.2em; transform:skew(7deg);
+}
+.navbar-inner { gap:24px; }
+.navbar-menu { gap:24px; }
+.navbar-menu .muted,.navbar-menu a.muted { font-size:14px; color:#415077; font-weight:600; }
+.guild-chat { margin-left:auto; display:grid; place-items:center; position:relative; width:40px; height:44px; flex:none; color:var(--ink); }
+#rl-count { position:absolute; right:0; top:1px; color:white; background:#ec405d; border:2px solid white; padding:0 4px; font:700 11px/16px sans-serif; border-radius:22px; }
+.navbar-actions .login-btn,.navbar-actions .guild-account { background:#e2eeff; color:#234be4; font-weight:800; font-size:14px; padding:8px 13px; border-radius:10px; }
+.guild-account { max-width:120px; overflow:hidden; text-overflow:ellipsis; }
+.navbar-actions .guild-logout { color:var(--text-muted); padding:6px; }
+.navbar-hamburger { margin-left:10px; min-height:44px; }
+.mobile-menu { max-height:calc(100dvh - 60px); overflow:auto; }
+.site-footer { background:linear-gradient(145deg,#17284e,#101938); }
+body .btn-primary,body .fab,.detail-wrap .trade-btn:not(.secondary),.review-card .btn-primary { background:var(--blue-fill); border-radius:12px; }
+.btn-primary:hover,.fab:hover { filter:brightness(1.08); }
+body :focus-visible { outline:3px solid #558cff; outline-offset:3px; }
+.form-input,.form-select,.form-textarea { border-radius:12px; color:var(--ink); }
+.form-input::placeholder,.form-textarea::placeholder { color:#7887a0; }
+@media(max-width:1024px){
+  .navbar-inner,.navbar-menu { gap:14px; }
+  .navbar-logo { margin-right:0; }
+  .navbar-actions { gap:5px; }
+  .navbar-actions .guild-account { max-width:92px; }
+}
+@media(max-width:768px){
+  .navbar-inner { gap:5px; padding-inline:12px; }
+  .navbar-logo { font-size:clamp(19px,5.4vw,24px); }
+  .navbar-actions { display:flex; }
+  .navbar-actions > :not(.login-btn,.guild-account),.navbar-actions .guild-logout { display:none; }
+  .navbar-actions .guild-account { font-size:0; padding:8px 10px; }
+  .navbar-actions .guild-account::after { content:'내 상점'; font-size:13px; }
+  .navbar-hamburger { margin-left:4px; }
+}
+@media(min-width:769px) and (max-width:1150px){
+  .navbar-actions:has(.nav-admin-btn) .guild-account { max-width:67px; }
+  .navbar-inner:has(.nav-admin-btn) .navbar-menu > a.muted { display:none; }
+  .navbar-inner:has(.nav-admin-btn) { padding-inline:12px; gap:10px; }
+}
+
+/* 거래소, 게임별 필터와 공략 */
+.trade-wrap .trade-page-header,.sell-heading,.bulk-heading {
+  background:linear-gradient(90deg,#f2f8ff 1%,#f2f8ffed 34%,transparent 72%),var(--sky) 70% 31%/cover;
+  border-radius:22px; border:1px solid #dce8ff;
+}
+.trade-wrap .trade-page-header { padding:clamp(24px,5vw,64px) 5%; }
+.trade-wrap .trade-page-title { color:var(--ink); font-size:clamp(20px,3.1vw,39px); letter-spacing:-.05em; }
+.trade-wrap .trade-page-sub { max-width:49%; line-height:1.6; color:#425885; word-break:keep-all; }
+.trade-wrap .sell-cta { background:var(--blue-fill); box-shadow:0 6px 18px #2d4be623; }
+.trade-wrap .gp-chip.active,.shop-wrap .shop-status-chip.active,.shop-wrap .shop-tab.active { background:var(--primary); border-color:var(--primary); }
+.content-header .content-title,.detail-wrap .detail-section-title,.shop-wrap .shop-section-title,.review-card .review-title { color:var(--ink); letter-spacing:-.035em; }
+.content-header,.char-filter-bar { flex-wrap:wrap; }
+.sidebar-section,.char-filter-bar,.listings-grid .card,.hub-tool-card,.shop-wrap .shop-card,.detail-wrap .detail-section,.review-wrap .review-card {
+  border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow-card); background-color:white;
+}
+.game-hub-hero .game-hub-hero-overlay,.detail-banner .detail-banner-overlay { background:linear-gradient(0deg,#091e52dd,transparent 85%); }
+body .game-hub-hero,body .detail-banner { box-shadow:0 9px 20px #2b50b51f; }
+body .detail-wrap .detail-section { padding:18px; }
+body .detail-price { color:#203dcb; }
+body .detail-wrap .trade-panel { border:1px solid #cbddff; background:linear-gradient(140deg,#edf5ff,white); }
+body .detail-wrap .trade-btn.secondary { color:#2a47cb; background:#e3edff; }
+@media(max-width:600px){
+  .trade-wrap .trade-page-header { background-size:auto,auto 155%; background-position:center,72% 29%; }
+  .trade-wrap .trade-page-title { max-width:55%; word-break:keep-all; line-height:1.25; }
+  .trade-wrap .trade-page-sub { font-size:12px; }
+  .trade-wrap .sell-cta { padding:14px; }
+  .trade-wrap .sell-cta-text span { display:none; }
+}
+
+/* 등록과 상점 */
+body .sell-heading,.bulk-heading {
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+  min-height:124px; margin:20px 0; padding:16px 42% 16px 18px; background-position:center,70% 28%;
+}
+body .sell-heading a { margin-top:9px; color:#2548da; background:#fff; padding:8px; border-radius:9px; }
+.bulk-heading { word-break:keep-all; }
+#game-select-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+#game-select-grid .game-select-card { flex-direction:column; justify-content:center; gap:6px; padding:10px 3px; text-align:center; background:white; border-color:#e0e8fa; box-shadow:0 3px 10px #3554c009; height:100%; }
+#game-select-grid .game-select-card.selected { border-color:var(--primary); background:#e8f1ff; box-shadow:none; }
+#game-select-grid .game-name { overflow-wrap:anywhere; }
+#game-select-grid .game-icon-wrap,#game-select-grid .game-icon-wrap img { width:min(13vw,52px); height:min(13vw,52px); }
+body .stock-extra,.settings-section,.account-row { background:white; border-radius:16px; border:1px solid var(--border); padding:10px 14px; }
+body .sell-actions { background:var(--bg); }
+.shop-wrap .shop-hero {
+  background:linear-gradient(90deg,#f6fbff 8%,#ffffffce 62%,#edf6ff6b),var(--sky) 55% 14%/cover;
+  border-color:#d4e2ff; box-shadow:var(--shadow-card);
+}
+.shop-hero .shop-avatar-fallback { background:white; padding:5px; }
+.shop-hero .shop-name,.shop-hero .shop-bio { overflow-wrap:anywhere; color:var(--ink); }
+.shop-hero .shop-hours { color:#46597a; }
+.shop-wrap .shop-register-btn,.shop-wrap .shop-action-btn.primary { background:var(--blue-fill); }
+.shop-wrap .shop-settings-btn { background:#fff; color:#2444c8; border:1px solid #cedfff; }
+.shop-wrap .shop-settings-btn:hover { background:#eaf2ff; }
+.shop-wrap .shop-summary-card { border-color:var(--border); box-shadow:var(--shadow-card); }
+.shop-wrap .shop-summary-num { color:#244bea; }
+.shop-wrap .shop-summary-label { color:#546486; font-size:13px; }
+@media(max-width:560px){
+  .shop-wrap .shop-hero { gap:12px; background-position:center,30% top; background-size:auto,auto 130%; }
+  .shop-wrap .shop-hero-body { min-width:0; }
+  .shop-hero .shop-avatar-fallback,.shop-hero .shop-avatar-img { width:56px; height:56px; }
+}
+body:has(.auth-wrap) { background:linear-gradient(#f0f7ff85,#f4f7ff 88%),var(--sky) center top/cover fixed; }
+body .auth-wrap .auth-logo { display:flex; justify-content:center; color:var(--ink); }
+.auth-wrap .auth-card { border:1px solid #e0eaff; border-radius:24px; box-shadow:0 15px 60px #17376421; }
+.auth-card .auth-tab.active { color:var(--primary); border-color:var(--primary); }

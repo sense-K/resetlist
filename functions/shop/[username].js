@@ -106,7 +106,7 @@ export async function onRequest({ params }) {
 
     const avatarHtml = user.profileImage
       ? `<img src="${esc(user.profileImage)}" alt="${esc(nickname)}" class="shop-avatar-img">`
-      : `<div class="shop-avatar-fallback">🏪</div>`
+      : `<div class="shop-avatar-fallback"><i class="guild-icon"></i></div>`
 
     const tabsHtml = `
       <button class="shop-tab active" data-tab="all">전체 <span class="shop-tab-count">${listings.length}</span></button>
@@ -307,7 +307,12 @@ export async function onRequest({ params }) {
 
     /* ===== 주인 전용: 대시보드 영역 ===== */
     #shop-owner-actions, #shop-summary-strip, #shop-action-section, #shop-purchases-section { display: none; }
-    body.is-owner-view #shop-owner-actions { display: flex; }
+    body.is-owner-view #shop-owner-actions {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:100%;
+    }
+    #shop-owner-actions > * { justify-content:center; min-height:44px; padding:8px 10px; border-radius:12px; }
+    #shop-chat-count { background:var(--primary); color:white; padding:2px 5px; font-size:11px; border-radius:20px; }
+    @media(max-width:680px){ #shop-owner-actions { width:100%; } }
     body.is-owner-view #shop-summary-strip { display: grid; }
     body.is-owner-view #shop-action-section { display: block; }
     body.is-owner-view #shop-purchases-section { display: block; }
@@ -488,6 +493,8 @@ export async function onRequest({ params }) {
     </div>
     <div class="shop-owner-actions" id="shop-owner-actions">
       <a href="/trade/register/" class="shop-register-btn">＋ 판매글 등록</a>
+      <a class="shop-settings-btn" href="/trade/bulk/">일괄 등록</a>
+      <a class="shop-settings-btn" href="/chat/?filter=sell">판매 채팅<span id="shop-chat-count" hidden></span></a>
       <button class="shop-settings-btn" id="shop-settings-btn" onclick="mgrOpenSettings()">⚙ 상점 설정</button>
     </div>
   </section>
@@ -607,6 +614,13 @@ export async function onRequest({ params }) {
 
       mgrCurrentUserId = authUser.id
       const {data:threads}=await db.rpc('rl_inbox')
+      const unread=(threads||[]).filter(r=>r.seller===authUser.id && r.unread>0).length
+      if(unread){
+        const count=document.getElementById('shop-chat-count')
+        count.textContent=String(unread)
+        count.setAttribute('aria-label','안 읽은 판매 채팅 '+unread+'개')
+        count.hidden=false
+      }
       mgrThreads=(threads||[]).filter(r=>!['chat','done','cancelled'].includes(r.stage))
       document.body.classList.add('is-owner-view')
 

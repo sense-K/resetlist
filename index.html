@@ -36,135 +36,47 @@
   }
   </script>
   <link rel="stylesheet" href="/css/style.css">
-  <style>
-    /* 게임 공략 그리드 (메인 전용) */
-    .guide-game-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-    @media (min-width: 768px) {
-      .guide-game-grid { grid-template-columns: 1fr 1fr; }
-    }
-
-    .guide-game-card {
-      background: #fff;
-      border: 1px solid var(--border, #e5e7eb);
-      border-radius: 16px;
-      overflow: hidden;
-      transition: transform 0.15s, box-shadow 0.15s;
-    }
-    .guide-game-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.07);
-    }
-
-    .guide-card-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border, #e5e7eb);
-      text-decoration: none;
-      color: inherit;
-      transition: background 0.12s;
-    }
-    .guide-card-header:hover { background: #f8fafc; }
-
-    .guide-card-img {
-      width: 36px; height: 36px;
-      border-radius: 9px;
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-    .guide-card-emoji {
-      width: 36px; height: 36px;
-      font-size: 26px;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-    .guide-card-info { flex: 1; min-width: 0; }
-    .guide-card-name {
-      font-size: 14px; font-weight: 800;
-      color: var(--black, #1e293b);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .guide-card-count { font-size: 11px; color: var(--text-sub, #64748b); margin-top: 1px; }
-    .guide-card-arrow { color: #cbd5e1; flex-shrink: 0; }
-
-    /* 칩 컨테이너 */
-    .guide-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px 14px;
-    }
-
-    /* 공략 칩 */
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 16px;
-      border: 1px solid #e2e8f0;
-      border-radius: 999px;
-      background: #ffffff;
-      color: #1e293b;
-      font-size: 13px;
-      font-weight: 500;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background 0.15s, border-color 0.15s;
-      cursor: pointer;
-    }
-    .chip:hover { background: #f1f5f9; border-color: #94a3b8; }
-    .chip-icon {
-      flex-shrink: 0;
-      opacity: 0.6;
-      display: inline-flex;
-      align-items: center;
-    }
-    .chip-new {
-      border-color: #818cf8;
-      color: #4338ca;
-      font-weight: 600;
-      background: #eef2ff;
-    }
-    .chip-new .chip-icon { opacity: 1; }
-    .chip-new:hover { background: #e0e7ff; border-color: #6366f1; }
-    .new-tag {
-      background: #fbbf24;
-      color: #78350f;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 4px;
-      letter-spacing: 0.3px;
-      margin-left: 2px;
-      line-height: 1.5;
-    }
-  </style>
+  <link rel="stylesheet" href="/css/home.css">
+  <link rel="preload" href="/img/guild/sky.webp" as="image">
 </head>
-<body>
-
+<body class="guild-home">
 <div id="navbar"></div>
-
-<!-- 히어로 -->
-<section class="hero">
-  <div class="hero-collage" id="hero-collage"></div>
-  <div class="hero-overlay"></div>
-  <div class="hero-inner">
-    <div class="hero-text">
-      <h1>리세계 · 돌계,<br>자유롭게 거래하세요.</h1>
-      <p style="font-size:16px;color:rgba(255,255,255,0.82);margin-top:12px;font-weight:400;line-height:1.6;">대행도 개인도 <b style="font-weight:800;">수수료 0원</b>으로 판매할 수 있는 리세계·돌계 거래 플랫폼</p>
-      <div class="hero-cta" style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap;">
-        <a href="/trade/register/" class="btn btn-primary" style="padding:13px 22px;font-size:15px;font-weight:700;border-radius:10px;">내 계정 판매 시작하기 →</a>
-        <a href="/trade/" class="btn" style="padding:13px 22px;font-size:15px;font-weight:700;border-radius:10px;background:rgba(255,255,255,0.15);color:#fff;border:1.5px solid rgba(255,255,255,0.5);">거래소 둘러보기</a>
+<main class="guild">
+  <section class="guild-hero">
+    <div class="guild-intro">
+      <span class="guild-fee">✦ 거래 수수료 0원</span>
+      <h1>리세계·돌계<br><span>직거래 상점</span></h1>
+      <div class="guild-buttons">
+        <a href="/trade/register/">＋ 판매글 등록</a>
+        <a href="/trade/">거래소 보기 <span aria-hidden="true">〉</span></a>
       </div>
-      <p style="font-size:13px;color:rgba(255,255,255,0.6);margin-top:14px;font-weight:400;">가입만 하면 내 상점이 생기고, 등록 즉시 구매자에게 노출돼요</p>
     </div>
-  </div>
-</section>
+  </section>
+  <nav class="guild-tools" aria-label="판매자 바로가기">
+    <a href="/mypage/"><i class="guild-icon"></i>내 상점</a>
+    <a href="/trade/bulk/"><i class="guild-icon cards"></i>일괄 등록</a>
+    <a href="/chat/?filter=sell"><i class="guild-icon chat"></i>판매 채팅</a>
+  </nav>
+  <section class="guild-games">
+    <div class="guild-heading">
+      <h2>게임별 거래소</h2>
+      <a href="/trade/">전체보기 〉</a>
+    </div>
+    <div class="guild-tiles">
+      <a href="/trade/bluearchive/"><i></i>블루 아카이브</a>
+      <a href="/trade/wuwa/"><i></i>명조</a>
+      <a href="/trade/epic7/"><i></i>에픽세븐</a>
+      <a href="/trade/nikke/"><i></i>니케</a>
+    </div>
+  </section>
+  <section class="guild-feed">
+    <div class="guild-heading">
+      <h2>새로 올라온 계정</h2>
+      <a href="/trade/">더보기 〉</a>
+    </div>
+    <div id="guild-latest" aria-live="polite">판매글을 불러오는 중이에요.</div>
+  </section>
+</main>
 
 <!-- 내 상점 소개 (판매자 대상) -->
 <section class="update-notice-section">
@@ -199,7 +111,7 @@
     </div>
 
     <div class="shop-demo-cta-row">
-      <a href="/trade/register/" class="btn btn-primary shop-demo-cta">내 상점 만들고 판매 시작 →</a>
+      <a href="/mypage/" class="btn btn-primary shop-demo-cta">내 상점으로 이동 →</a>
     </div>
   </div>
 </section>
@@ -251,6 +163,7 @@
   document.getElementById('navbar').innerHTML = renderNavbar('home')
   loadAndRenderGameUI(null)
 </script>
+<script src="/js/home.js"></script>
 <div id="footer"></div>
 </body>
 </html>

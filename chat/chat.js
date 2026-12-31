@@ -8,6 +8,14 @@ const clock = t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeri
 const money = n=>Number(n).toLocaleString('ko-KR')+'원'
 let me, rooms=[], active=url.searchParams.get('id'), filter='all', busy=false, popupAction, toastTimer, syncing=false, again=false, log=[], showing='',pendingMsg=null
 let sales=url.searchParams.get('sales')
+if(!sales && ['sell','buy','unread'].includes(url.searchParams.get('filter')))filter=url.searchParams.get('filter')
+function updateChatUrl(){
+ const target=new URL('/chat/', location.href)
+ if(active)target.searchParams.set('id',active)
+ if(sales)target.searchParams.set('sales',sales)
+ else if(filter!=='all')target.searchParams.set('filter',filter)
+ history.replaceState(null,'',target)
+}
 const current=()=>rooms.find(r=>r.id===active)
 const fail=e=>{const m=String(e?.message||e); notice(/[가-힣]/.test(m)?m:'처리하지 못했어요. 연결을 확인하고 다시 시도해 주세요.')}
 function notice(message){
@@ -20,6 +28,7 @@ async function rpc(method,params={}){
  return data
 }
 function showList(){
+ for(const button of $('filters').children)button.classList.toggle('selected',button.dataset.mode===filter)
  $('listTitle').textContent=sales?'이 글의 채팅':'채팅'
  const filtered=rooms.filter(r=>!sales||(r.listing===sales&&r.seller===me)).filter(r=>filter==='all'||(filter==='buy'&&r.buyer===me)||(filter==='sell'&&r.seller===me)||(filter==='unread'&&r.unread))
  $('chats').innerHTML=filtered.map(r=>`<button class="${r.id===active?'selected':''}" data-id="${r.id}">
@@ -29,7 +38,7 @@ function showList(){
 }
 function selectRoom(id){
  active=id; log=[]; showing=''; $('text').value=''; $('stream').replaceChildren(); $('popup').close()
- history.replaceState(null,'',id?'/chat/?id='+encodeURIComponent(id):'/chat/')
+ updateChatUrl()
  layout(); sync()
 }
 function layout(){
@@ -159,8 +168,8 @@ $('block').onclick=()=>ask(current().blocked?'unblock':'block')
 $('filters').onclick=e=>{
  if(!e.target.dataset.mode)return
  sales=null
- history.replaceState(null,'',active?'/chat/?id='+active:'/chat/')
- filter=e.target.dataset.mode;for(const b of $('filters').children)b.classList.toggle('selected',b===e.target)
+ filter=e.target.dataset.mode
+ updateChatUrl()
  showList()
 }
 $('back').onclick=()=>selectRoom(null)

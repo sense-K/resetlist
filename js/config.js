@@ -172,7 +172,13 @@ function renderNavbar(activePage = '') {
           </div>
           <a href="/contact/" class="muted">문의하기</a>
         </div>
-        <a href="/chat/" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:#603ad7;margin-left:auto;font-weight:700;font-size:14px;text-decoration:none">채팅 <span id="rl-count" hidden style="border-radius:14px;padding:2px 6px;background:#643dea;color:#fff;font-size:11px"></span></a>
+        <a href="/chat/" class="guild-chat" aria-label="채팅">
+          <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+            <path d="M6 22 4 26l7-2a11 11 0 1 0-5-2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/>
+            <g fill="currentColor"><circle cx="9" cy="13" r="1.3"/><circle cx="14" cy="13" r="1.3"/><circle cx="19" cy="13" r="1.3"/></g>
+          </svg>
+          <span id="rl-count" hidden></span>
+        </a>
         <div class="navbar-actions" id="navbar-actions">
           <a href="/auth/" class="login-btn">로그인</a>
         </div>
@@ -280,9 +286,9 @@ async function initNavbarAuth() {
     const isAdminUser = session.user.email === ADMIN_EMAIL
     const adminLink = isAdminUser ? `<a href="/admin/" class="nav-admin-btn">⚙ 관리자</a> <a href="/chat/reports">거래 신고</a>` : ''
     el.innerHTML = `
-      <a href="${shopPath}" style="font-size:13px;color:#888;font-weight:600;">${nickname}</a>
+      <a href="${shopPath}" class="guild-account" title="내 상점">${nickname}</a>
       ${adminLink}
-      <button class="login-btn" onclick="authSignOut()" style="background:none;border:none;cursor:pointer;">로그아웃</button>
+      <button class="login-btn guild-logout" onclick="authSignOut()" style="background:none;border:none;cursor:pointer;">로그아웃</button>
     `
     if (mobileEl) {
       mobileEl.innerHTML = `
@@ -655,6 +661,7 @@ function startChatCount(id) {
     const {data}=await db.from('rl_pulse').select('unread').eq('owner_id',id).gt('unread',0)
     const n=(data||[]).reduce((sum,x)=>sum+x.unread,0)
     el.hidden=!n;el.textContent=n>99?'99+':String(n)
+    el.parentElement.setAttribute('aria-label',n?'채팅, 읽지 않은 메시지 '+n+'개':'채팅')
   }
   refresh()
   db.channel('rl-count').on('postgres_changes',{event:'*',schema:'public',table:'rl_pulse',filter:'owner_id=eq.'+id},refresh).subscribe()

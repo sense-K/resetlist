@@ -69,3 +69,24 @@ dialog::backdrop{background:#17152b77}
  #deal{max-height:34dvh}
  #send{padding-block:5px}
 }
+
+body { background:var(--bg); color:var(--ink); }
+main { border-color:#dce7fb; box-shadow:var(--shadow-card); }
+#empty { background:linear-gradient(#f4f8ffde,#f4f8ff 86%),var(--sky) 75% top/cover; }
+#empty::before { content:""; width:112px; height:100px; background:url(/img/guild/tools.webp) right center/300% auto; mix-blend-mode:multiply; }
+#stream { background:linear-gradient(#f0f6ffe8,#eff4ff 74%),var(--sky) 45% 28%/cover; }
+main header { background:#fbfdff; }
+#filters .selected,#chats .selected,.tag,#deal .bank { background:#e5efff; color:#2041bc; }
+button.primary,.mine div,.count { background:var(--blue-fill); }
+main a,#fields input[type=checkbox] { color:#2647d4; accent-color:var(--primary); }
+#room header,#send { flex-shrink:0; }
+#send input,#stream { min-height:0; min-width:0; }
+@media(max-width:720px){
+  #deal .actions button,#room header button,#attach { min-height:44px; }
+  #deal .actions { gap:6px; }
+  #deal .actions button { flex:1; }
+}
+@media(max-height:520px){
+  #deal { max-height:34dvh; }
+  #send { padding-block:5px; }
+}
