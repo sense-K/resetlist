@@ -1,0 +1,9 @@
+services:
+  catalog:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: ${CATALOG_ENV_FILE:-.env}
+    shm_size: 512mb
+    security_opt:
+      - no-new-privileges:true

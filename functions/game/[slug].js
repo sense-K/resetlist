@@ -8,7 +8,7 @@ export async function onRequest({ params, env, request }) {
   }
 
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/Game?slug=eq.${slug}&select=id,nameKo,nameEn,slug,emoji,imageUrl,artImageUrl&limit=1`,
+    `${SUPABASE_URL}/rest/v1/Game?slug=eq.${slug}&isActive=eq.true&select=id,nameKo,nameEn,slug,emoji,imageUrl,artImageUrl&limit=1`,
     { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
   )
   const games = await res.json()

@@ -62,7 +62,7 @@ export async function fetchCharacters({ existing = [] } = {}) {
 
   // 기존 카드는 DB 값을 그대로 되돌려준다 (공통 러너가 '변화없음' 으로 처리)
   const rows = existing.filter(e => e.slug?.startsWith('sup-'))
-    .map(e => ({ nameKo: e.nameKo, slug: e.slug }))
+    .map(e => ({ nameKo: e.nameKo, slug: e.slug, imageUrl:e.metadata?.supportId ? IMG(e.metadata.supportId) : null }))
 
   let fail = 0
   for (const [i, s] of todo.entries()) {

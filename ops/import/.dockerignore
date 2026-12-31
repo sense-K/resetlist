@@ -1,0 +1,11 @@
+*
+!package*.json
+!catalog.mjs
+!plan.mjs
+!radar.mjs
+!net.mjs
+!worker.mjs
+!run.mjs
+!games/
+!games/*.mjs
+!test/smoke.mjs

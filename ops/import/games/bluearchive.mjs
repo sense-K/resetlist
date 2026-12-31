@@ -1,16 +1,13 @@
 // 블루 아카이브 — SchaleDB 공개 데이터
 //
-// /game/bluearchive/students/ 도감이 이미 쓰는 것과 같은 소스·같은 필드 해석이다.
-// SchaleDB 는 2025.06 아카이브됐지만 kr 데이터는 계속 접근 가능하다.
-// (신규 학생이 안 들어올 수 있음 — 그때는 소스를 갈아야 한다)
 
 export const meta = {
   slug: 'bluearchive',
   name: '블루 아카이브',
-  source: 'https://raw.githubusercontent.com/SchaleDB/SchaleDB/main/data/kr/students.json',
+  source: 'https://schaledb.com/data/kr/students.min.json',
 }
 
-const CDN = 'https://raw.githubusercontent.com/SchaleDB/SchaleDB/main'
+const CDN = 'https://schaledb.com'
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
 
 // 도감 화면(game/bluearchive/students/index.html)과 같은 매핑을 쓴다
@@ -27,11 +24,12 @@ const ARMOR_KO = { LightArmor: '경장갑', HeavyArmor: '중장갑', Unarmed: '�
 export async function fetchCharacters() {
   const res = await fetch(meta.source, { headers: { 'User-Agent': UA } })
   if (!res.ok) throw new Error(`SchaleDB 응답 ${res.status}`)
-  const all = await res.json()
-  if (!Array.isArray(all)) throw new Error('배열이 아님 — 응답 구조가 바뀜')
+  const data = await res.json()
+  const all = Object.values(data)
+  if (!all.some(s=>s?.Id && s.Name && Array.isArray(s.IsReleased))) throw new Error('배열이 아님 — 응답 구조가 바뀜')
 
   // 도감과 동일하게 KR 서버 출시분만
-  const released = all.filter(s => s && s.IsReleased && s.IsReleased[0] === true)
+  const released = all.filter(s => s && s.IsReleased && s.IsReleased[1] === true)
 
   return released.map(s => ({
     nameKo: String(s.Name || '').trim(),

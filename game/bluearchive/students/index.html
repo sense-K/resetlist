@@ -221,8 +221,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
 <script>
-  const CDN = 'https://raw.githubusercontent.com/SchaleDB/SchaleDB/main'
-  const DATA_URL = `${CDN}/data/kr/students.json`
+  const CDN = 'https://schaledb.com'
+  const DATA_URL = `${CDN}/data/kr/students.min.json`
 
   const SCHOOL_KO = {
     Abydos:'아비도스', Gehenna:'게헨나', Millennium:'밀레니엄', Trinity:'트리니티',
@@ -243,10 +243,23 @@
     document.getElementById('navbar').innerHTML = renderNavbar()
     loadAndRenderGameUI(null)
 
-    const res = await fetch(DATA_URL)
-    const data = await res.json()
-    // KR 서버 출시된 학생만
-    allStudents = data.filter(s => s.IsReleased && s.IsReleased[0] === true)
+    try {
+      const res = await fetch(DATA_URL, {signal:AbortSignal.timeout(12000)})
+      if(!res.ok) throw Error()
+      allStudents = Object.values(await res.json()).filter(s => s?.IsReleased?.[1] === true)
+      if (!allStudents.length) throw Error()
+    } catch {
+      // Keep the last known roster visible if SchaleDB is unavailable to this browser.
+      const {data:game}=await db.from('Game').select('id').eq('slug','bluearchive').single()
+      const {data:chars}=await db.from('Character').select('nameKo,imageUrl,metadata,tier').eq('gameId',game?.id).eq('isActive',true)
+      const lookup=(dict,label)=>Object.keys(dict).find(k=>dict[k]===label)
+      allStudents=(chars||[]).filter(c=>Number.isInteger(Number(c.metadata?.schaleId))).map(c=>{
+        const m=c.metadata
+        return {Id:Number(m.schaleId),Name:c.nameKo,icon:c.imageUrl,full:m.fullImageUrl,StarGrade:m.star||1,
+          School:lookup(SCHOOL_KO,c.tier),BulletType:lookup(BULLET_KO,m.bullet),ArmorType:lookup(ARMOR_KO,m.armor),
+          TacticRole:lookup(ROLE_KO,m.role),Position:m.position,WeaponType:m.weapon}
+      })
+    }
     document.getElementById('total-badge').textContent = `총 ${allStudents.length}명`
     render()
   }
@@ -271,7 +284,7 @@
 
     grid.innerHTML = list.map(s => {
       const stars = '⭐'.repeat(s.StarGrade)
-      const iconUrl = `${CDN}/images/student/icon/${s.Id}.webp`
+      const iconUrl = s.icon || `${CDN}/images/student/icon/${s.Id}.webp`
       return `
         <div class="s-card" onclick="openModal(${s.Id})">
           <div class="s-card-img-wrap">
@@ -291,7 +304,7 @@
   function openModal(id) {
     const s = allStudents.find(s => s.Id === id)
     if (!s) return
-    document.getElementById('modal-img').src = `${CDN}/images/student/collection/${s.Id}.webp`
+    document.getElementById('modal-img').src = s.full || s.icon || `${CDN}/images/student/collection/${s.Id}.webp`
     document.getElementById('modal-img').alt = s.Name
     document.getElementById('modal-name').textContent = s.Name
     document.getElementById('modal-school').textContent =

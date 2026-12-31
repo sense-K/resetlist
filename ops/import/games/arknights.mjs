@@ -1,11 +1,11 @@
-// 명일방주 — Kengxxiao/ArknightsGameData_YoStar (한국어 공식 게임데이터 미러)
+// 명일방주 — ArknightsAssets/ArknightsGamedata (한국어 공식 게임데이터 미러)
 // 이미지: yuanyan3060/ArknightsGameResource (아바타)
 // 게임이 아직 비활성(isActive=false)이어도 캐릭터를 미리 채워두면 활성화 즉시 거래소가 돌아간다.
 
 export const meta = {
   slug: 'arknights',
   name: '명일방주',
-  source: 'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData_YoStar/main/ko_KR/gamedata/excel/character_table.json',
+  source: 'https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/HEAD/kr/gamedata/excel/character_table.json',
 }
 
 const IMG = 'https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/avatar'

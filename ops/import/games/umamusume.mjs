@@ -1,3 +1,4 @@
+import JSON5 from 'json5'
 // 우마무스메 (육성 우마무스메) — 카카오게임즈 한국 공식 데이터 + umapyoi 이미지
 //   카카오 data.v5.js   : 한국어 이름·설명·성우·생일 등 (JS 변수라 정규식으로 뽑는다)
 //   umapyoi.net API     : 이미지 (thumb_img = 도감 카드 / sns_header = 상세 배너)
@@ -28,8 +29,8 @@ async function findDataJs() {
 }
 
 // characterData 는 배열일 수도 객체일 수도 있다 (공식 사이트가 바꾼 적 있음).
-// 선언 뒤 첫 [ 또는 { 를 균형 괄호로 잘라 평가한다 — 순수 JSON 이 아닐 수 있어 Function 으로 평가.
-function extractCharacters(js) {
+// 선언 뒤 첫 [ 또는 { 를 균형 괄호로 잘라 평가한다 — 순수 JSON 이 아닐 수 있어 JSON5로 파싱.
+export function extractCharacters(js) {
   const at = js.search(/(?:const|var|let)\s+characterData\s*=/)
   if (at < 0) throw new Error('characterData 선언 없음 — 공식 사이트 구조 변경')
   let i = js.indexOf('=', at) + 1
@@ -46,8 +47,7 @@ function extractCharacters(js) {
     else if (ch === close) { depth--; if (!depth) { end = j; break } }
   }
   if (end < 0) throw new Error('characterData 끝을 못 찾음')
-  // eslint-disable-next-line no-new-func
-  const val = Function(`"use strict"; return (${js.slice(i, end + 1)});`)()
+  const val = JSON5.parse(js.slice(i, end + 1))
   const arr = Array.isArray(val) ? val : Object.values(val).flat()
   return arr.filter(o => o && typeof o === 'object' && (o.name || o.eng))
 }

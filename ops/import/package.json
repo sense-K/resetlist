@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs","start":"node worker.mjs"},"dependencies":{"ipaddr.js":"^2.5.0","json5":"^2.2.3","parse5":"^8.1.1","pg":"^8.23.1","playwright":"^1.66.1","sharp":"^0.35.6","undici":"^8.14.1"},"devDependencies":{"@electric-sql/pglite":"^0.6.4"}}
