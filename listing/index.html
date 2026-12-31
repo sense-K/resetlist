@@ -97,14 +97,37 @@
     .buy-btn { width: 100%; padding: 16px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; transition: background 0.15s; }
     .buy-btn:hover { background: var(--primary-hover); }
 
-    /* 연락처 공개 */
-    .contact-box { background: #111; border-radius: 14px; padding: 20px; margin-top: 16px; text-align: center; }
-    .contact-box .contact-label { color: rgba(255,255,255,0.6); font-size: 12px; margin-bottom: 10px; }
-    .contact-info-text { color: #fff; font-size: 16px; font-weight: 700; margin-bottom: 14px; word-break: break-all; }
-    .contact-btn-row { display: flex; gap: 8px; justify-content: center; }
-    .contact-copy-btn { background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
-    .contact-copy-btn:hover { background: rgba(255,255,255,0.25); }
-    .contact-open-btn { background: #fee500; color: #111; border: none; border-radius: 8px; padding: 10px 20px; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    .trade-panel { margin:16px 0 24px; padding:18px; border:1px solid #e3e1ed; border-radius:16px; background:white; }
+    .trade-panel h2, .contact-dialog h2 { font-size:18px; letter-spacing:-.4px; margin:0; }
+    .trade-note { color:#626475; font-size:13px; line-height:1.6; margin:6px 0 14px; word-break:keep-all; }
+    .trade-btn { display:flex; justify-content:center; align-items:center; text-align:center; width:100%; border-radius:12px; background:#6242ea;color:white; padding:12px; min-height:48px; color:white; font:inherit; font-size:15px; font-weight:800; text-decoration:none; cursor:pointer; border:0; }
+    .trade-btn.secondary { color:#483296; background:#f0edff; }
+    .trade-btn:disabled { opacity:.6; }
+    .inquiry-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid #eee; gap:8px; }
+    .inquiry-row small { display:block; color:#626475; font-size:12px; margin-top:4px; }
+    .inquiry-row button { padding:10px 14px; font-size:14px; }
+    .contact-dialog { border:none; border-radius:20px; margin:auto; width:min(420px,94vw); padding:22px; color:#161421; max-height:90dvh; }
+    .contact-dialog::backdrop { background:rgba(14,13,30,.46); }
+    .contact-dialog textarea { width:100%; background:#f6f6fa; color:#242233; border:1px solid #ebeaf1; padding:12px; border-radius:12px; font:inherit; font-size:14px; line-height:1.6; resize:none; overflow-wrap:anywhere; }
+    .contact-dialog .trade-btn { margin-top:10px; }
+    .dialog-close { border:0; background:none; cursor:pointer; padding:4px 0 4px 16px; font-size:14px; color:#545467; }
+    .trade-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    .trade-heading .dialog-close { color:#5a3ad1; font-weight:700; white-space:nowrap; }
+    .share-row { flex-wrap:wrap; gap:8px; }
+    .detail-desc { overflow-wrap:anywhere; }
+    @media (max-width:600px) {
+      .detail-banner { height:130px; margin-bottom:16px; }
+      .detail-wrap:has(.trade-dock) { padding-bottom:110px; }
+      .trade-dock { position:fixed; bottom:0; left:0; right:0; background:white; border-top:1px solid var(--border); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); z-index:90; box-shadow:0 -4px 20px #1916350a; }
+      .trade-dock .buy-btn { padding:13px; }
+      .contact-dialog { margin:auto auto 0; width:100%; max-width:none; border-radius:20px 20px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom)); }
+      .trade-panel { padding:14px; }
+      .trade-panel:has(.trade-dock) { border:none; padding:0; margin-top:-8px; }
+      .trade-panel:has(.trade-dock) .trade-note { margin:0; }
+      .detail-banner-info { max-width:calc(100% - 40px); }
+      .detail-game-name { overflow:hidden; text-overflow:ellipsis; }
+      .share-btn-group button { font-size:12px; padding:7px 10px; }
+    }
 
     /* 거래 완료 확인 박스 */
     .confirm-box { background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 14px; padding: 20px; margin-top: 16px; text-align: center; }
@@ -177,6 +200,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
+
 <script>
   document.getElementById('navbar').innerHTML = renderNavbar()
   loadAndRenderGameUI(null)
@@ -198,7 +222,7 @@
     const { data: listing, error } = await db
       .from('Listing')
       .select(`
-        id, price, description, createdAt, viewCount, status, userId, gameId, type, stock, images, autoCompletedAt,
+        id, price, description, chatLocked, createdAt, viewCount, status, userId, gameId, type, stock, images, autoCompletedAt,
         game:Game(nameKo, slug, emoji, imageUrl, artImageUrl),
         server:Server(nameKo),
         user:User(username, nickname, tradeCount, avgRating, sellerGrade),
@@ -223,7 +247,7 @@
 
     let myTrade = null
     if (currentUser) {
-      const { data: trade } = await db
+      const { data: trade, error: myTradeError } = await db
         .from('Trade')
         .select('id, status')
         .eq('listingId', listingId)
@@ -232,25 +256,36 @@
         .order('createdAt', { ascending: false })
         .limit(1)
         .maybeSingle()
+      if (myTradeError) {
+        document.getElementById('detail-content').textContent = '내 거래 정보를 불러오지 못했어요. 새로고침해 주세요.'
+        return
+      }
       myTrade = trade
     }
 
     // 다른 사람이 거래 중인지 확인 (RLS 우회용)
-    const { data: anyActiveTrade } = await db
+    const { data: anyActiveTrade, error: tradeError } = await db
       .from('Trade')
       .select('id, buyerId')
       .eq('listingId', listingId)
       .in('status', ['active', 'seller_confirmed'])
       .maybeSingle()
 
-    // During the chat cutover the Listing projection stays public, but the old
-    // contact is only needed by a buyer with an existing transaction.
-    if (myTrade?.status === 'active') {
-      const {data,error}=await db.from('Listing').select('kakaoOpenChatUrl').eq('id',listing.id).single()
-      const link=error ? (await db.rpc('rl_legacy_contact',{p_listing:listing.id})).data : data?.kakaoOpenChatUrl
-      if (/^https:\/\/(open|invite)\.kakao\.com\/[A-Za-z0-9_/?=&.-]+$/.test(link)) listing.kakaoOpenChatUrl=link
+    if (tradeError) {
+      document.getElementById('detail-content').textContent = '거래 상태를 확인하지 못했어요. 새로고침해 주세요.'
+      return
+    }
+    if (myTrade && ['active','seller_confirmed'].includes(myTrade.status)) {
+      const { data } = await db.rpc('rl_legacy_contact', { p_listing: listing.id })
+      listing.kakaoOpenChatUrl = data
     }
     render(listing, myTrade, anyActiveTrade)
+  }
+
+  function escapeText(value) {
+    const el = document.createElement('span')
+    el.textContent = value
+    return el.innerHTML
   }
 
   async function render(l, myTrade, anyActiveTrade) {
@@ -259,8 +294,8 @@
     const gameName = l.game?.nameKo ?? ''
     const gameEmoji = l.game?.emoji ?? ''
     const serverName = l.server?.nameKo ?? ''
-    const nickname = l.user?.nickname ?? '익명'
-    const username = l.user?.username ?? ''
+    const nickname = escapeText(l.user?.nickname ?? '익명')
+    const username = encodeURIComponent(l.user?.username ?? '')
     const sellerGrade = l.user?.sellerGrade ?? ''
     const tradeCount = l.user?.tradeCount ?? 0
     const avgRating = l.user?.avgRating ? Number(l.user.avgRating).toFixed(1) : null
@@ -286,8 +321,7 @@
         }).join('')
       : '<span style="color:#aaa;font-size:13px;">선택된 캐릭터 없음</span>'
 
-    // trading 상태인데 실제 활성 Trade 없으면 active로 보정
-    const effectiveStatus = (l.status === 'trading' && !anyActiveTrade) ? 'active' : l.status
+    const effectiveStatus = l.status === 'active' && anyActiveTrade ? 'trading' : l.status
 
     const statusMap = {
       active: ['판매중', 'active'],
@@ -330,7 +364,9 @@
           <span class="detail-price">${formatPrice(l.price)}</span>
         </div>
 
-        ${(!isCurrencyListing || chars.length > 0) ? `
+        ${actionHtml}
+
+        ${chars.length > 0 ? `
         <div class="detail-section">
           <div class="detail-section-title">보유 캐릭터 (${chars.length}개)</div>
           <div class="detail-chars-grid">${charsHtml}</div>
@@ -364,7 +400,7 @@
         ${l.description ? `
         <div class="detail-section">
           <div class="detail-section-title">계정 설명</div>
-          <div class="detail-desc">${l.description}</div>
+          <div class="detail-desc">${escapeText(l.description)}</div>
         </div>` : ''}
 
         <div class="detail-seller-block">
@@ -391,11 +427,11 @@
           </div>` : ''}
         </div>
 
-        ${actionHtml}
 
         <div id="seller-reviews" style="margin-top:32px;"></div>
       </div>
     `
+
 
     // 판매자 리뷰 로드
     loadSellerReviews(l.userId)
@@ -409,6 +445,27 @@
   }
 
   async function buildActionBox(l, myTrade, isMine, anyActiveTrade) {
+    const chatLink = '/chat/?listing=' + encodeURIComponent(l.id)
+    if (isMine && !anyActiveTrade && (l.status==='active'||l.chatLocked)) {
+      return `<section class="trade-panel"><h2>내 판매계정 · 남은 재고 ${l.stock}개</h2>
+        <p class="trade-note">구매자가 제안한 금액을 채팅에서 확인하세요.</p>
+        <a class="trade-btn" href="/chat/?sales=${encodeURIComponent(l.id)}">판매 채팅 보기</a>
+        ${!l.chatLocked?'<a class="trade-btn secondary" style="margin-top:8px" href="/trade/register/?edit='+encodeURIComponent(l.id)+'">판매 정보 수정</a>':''}
+      </section>`
+    }
+    if (!isMine && !anyActiveTrade && (l.status==='active'||l.chatLocked)) {
+      let thread
+      if(currentUser){
+        const { data }=await db.rpc('rl_inbox')
+        thread=data?.find(r=>r.listing===l.id&&!['done','cancelled'].includes(r.stage))
+      }
+      if(!thread && l.status!=='active')return '<div class="status-info-box">다른 구매자와 거래 중이에요.</div>'
+      const next=thread?'/chat/?id='+encodeURIComponent(thread.id):chatLink
+      return `<section class="trade-panel">
+        <p class="trade-note">수수료 0원 · 판매자와 직접 거래해요. 리세리스트는 대금을 보관하지 않아요.</p>
+        <div class="trade-dock"><a class="trade-btn" href="${next}">${currentUser?'':'로그인 후 '}${thread?'채팅 이어가기':'채팅하기'}</a></div>
+      </section>`
+    }
     // 내 글
     if (isMine) {
       if (l.status === 'sold') {
@@ -442,16 +499,16 @@
         db.from('Listing').update({ status: 'active' }).eq('id', listingId)
         return `<div class="status-info-box">내가 등록한 판매글이에요.</div>`
       }
-      if (l.status === 'trading') {
+      if (l.status === 'trading' || anyActiveTrade) {
         const tradeId = anyActiveTrade?.id ?? ''
         return `
           <div class="status-info-box">
-            거래 진행 중이에요.<br>구매자가 카톡으로 연락드릴 거예요.
+            거래 중이에요. 카톡에서 계정을 전달한 뒤 완료를 눌러 주세요.
             <button class="action-confirm-btn" style="margin-top:12px;" onclick="sellerConfirm()">계정 전달 완료</button>
             <button class="cancel-trade-btn" onclick="cancelTradeAsSeller()">거래 취소</button>
           </div>`
       }
-      return `<div class="status-info-box">내가 등록한 판매글이에요.</div>`
+      return '<div class="status-info-box">내 판매계정이에요.</div>'
     }
 
     // 거래 완료 후 리뷰 유도
@@ -488,17 +545,12 @@
 
     // 내가 신청한 거래 진행중
     if (myTrade && myTrade.status === 'active') {
-      const chatUrl = l.kakaoOpenChatUrl ?? ''
-      return `
-        <div class="contact-box">
-          <div class="contact-label">판매자의 오픈채팅방에서 연락하세요</div>
-          <div class="contact-info-text">${chatUrl || '연락처 없음'}</div>
-          <div class="contact-btn-row">
-            ${chatUrl ? `<a class="contact-open-btn" href="${chatUrl}" target="_blank" rel="noopener">카카오 오픈채팅 열기</a>` : ''}
-            <button class="contact-copy-btn" onclick="copyContact('${chatUrl}')">링크 복사</button>
-          </div>
-        </div>
-        <button class="cancel-trade-btn" onclick="cancelTrade('${myTrade.id}')">거래 취소</button>`
+      return `<section class="trade-panel">
+        <h2>거래 중이에요</h2>
+        <p class="trade-note">판매자와 카톡에서 조건을 확인하세요. 거래가 무산되면 취소해 주세요.</p>
+        <button class="trade-btn" onclick="showChat(currentListing.kakaoOpenChatUrl)">판매자와 카톡하기</button>
+        <button class="cancel-trade-btn" onclick="cancelTrade('${myTrade.id}')">거래 취소</button>
+      </section>`
     }
 
     // 판매자가 "계정 전달 완료" 눌렀고 내가 구매자인 경우
@@ -507,7 +559,7 @@
         <div class="confirm-box">
           <p>판매자가 계정을 전달했어요.<br>계정을 확인하고 후기를 작성하면 거래가 완료돼요 😊</p>
           <a class="confirm-btn" href="/review/?tradeId=${myTrade.id}" style="display:inline-block;text-decoration:none;">후기 작성 및 수령 확인하기</a>
-          <br>
+          <button class="trade-btn" style="margin-top:14px" onclick="showChat(currentListing.kakaoOpenChatUrl)">판매자와 카톡하기</button>
           <button class="receive-confirm-link" onclick="buyerConfirm('${myTrade.id}')">후기 없이 수령만 확인할게요</button>
         </div>
         <button class="cancel-trade-btn" onclick="cancelTrade('${myTrade.id}')">거래 취소</button>`
@@ -518,50 +570,10 @@
       return `<div class="status-info-box">판매 완료된 계정이에요.</div>`
     }
 
-    // 실제 진행중인 거래가 있으면 거래중 표시
-    if (anyActiveTrade) {
-      return `<div class="status-info-box">현재 다른 분과 거래 진행 중이에요.</div>`
+    if (anyActiveTrade || l.status !== 'active') {
+      return '<div class="status-info-box">현재 다른 분과 거래 중이에요.</div>'
     }
-
-    // 구매 신청 가능: 진행중인 거래 없고 판매완료 아닐 때 (Listing.status가 'trading'으로 잘못 남아있어도 허용)
-    return `
-      <div class="buy-box">
-        <div class="buy-box-title">구매 신청</div>
-        <div class="buy-box-desc">신청 후 판매자의 오픈채팅 링크가 공개돼요</div>
-        <button class="buy-btn" onclick="requestTrade()">구매 신청하기</button>
-      </div>`
-  }
-
-  async function requestTrade() {
-    if (!currentUser) {
-      window.location.href = '/auth/?next=' + encodeURIComponent(location.pathname + location.search)
-      return
-    }
-    if (!confirm('구매 신청할까요?\n\n신청 즉시 판매자의 오픈채팅 링크가 공개돼요.')) return
-
-    const btn = event.currentTarget
-    btn.disabled = true
-
-    try {
-      const tradeId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
-      const { error } = await db.from('Trade').insert({
-        id: tradeId,
-        listingId: currentListing.id,
-        buyerId: currentUser.id,
-        sellerId: currentListing.userId,
-        type: 'normal',
-        status: 'active',
-        createdAt: new Date().toISOString(),
-      })
-      if (error) throw error
-      const { error: listingError } = await db.from('Listing').update({ status: 'trading' }).eq('id', currentListing.id)
-      if (listingError) console.error('Listing 상태 업데이트 실패 (RLS 정책 확인 필요):', listingError)
-      location.reload()
-    } catch (e) {
-      console.error(e)
-      alert('오류가 발생했어요: ' + e.message)
-      btn.disabled = false
-    }
+    return '<div class="status-info-box">판매 상태를 확인해 주세요.</div>'
   }
 
   // 거래중 7일 경과로 자동 완료된 내 글을 판매중으로 되돌린다 (DB 함수가 본인 확인·거래 취소·카운트 복원까지 처리)
@@ -677,7 +689,7 @@
                 <span style="font-size:13px;">${stars(r.rating)}</span>
                 <span style="font-size:11px;color:#aaa;">${timeAgo(r.createdAt)}</span>
               </div>
-              <div style="font-size:13px;color:${r.content ? '#444' : '#bbb'};line-height:1.6;">${r.content || '내용 없음'}</div>
+              <div style="font-size:13px;color:${r.content ? '#444' : '#bbb'};line-height:1.6;">${String(r.content || '내용 없음').replaceAll('&','&amp;').replaceAll('<','&lt;')}</div>
             </div>`
         }).join('')}
       </div>`
@@ -779,7 +791,7 @@
         </div>` : ''}
         ${l.description ? `
         <div style="padding:0 20px 16px;">
-          <div style="font-size:13px;color:#444;background:#f8f8f8;padding:12px;white-space:pre-wrap;line-height:1.6;">${l.description.slice(0,200)}${l.description.length > 200 ? '...' : ''}</div>
+          <div style="font-size:13px;color:#444;background:#f8f8f8;padding:12px;white-space:pre-wrap;line-height:1.6;">${escapeText(l.description.slice(0,200))}${l.description.length > 200 ? '...' : ''}</div>
         </div>` : ''}
         <div style="background:#f8f8f8;padding:10px 20px;">
           <span style="font-size:11px;color:#aaa;">리세리스트 · resetlist.kr</span>
@@ -837,11 +849,15 @@
     setTimeout(() => toast.classList.remove('show'), 2200)
   }
 
-  function copyContact(url) {
-    navigator.clipboard.writeText(url).then(() => {
-      const btn = document.querySelector('.contact-copy-btn')
-      if (btn) { btn.textContent = '복사됐어요 ✓'; setTimeout(() => { btn.textContent = '링크 복사' }, 2000) }
-    })
+  function showChat(link) {
+    try {
+      const url=new URL(String(link).trim())
+      if(url.protocol==='https:' && ['open.kakao.com','invite.kakao.com'].includes(url.hostname)){
+        window.open(url.href,'_blank','noopener,noreferrer')
+        return
+      }
+    }catch{}
+    alert('기존 거래의 연락처를 열 수 없어요. 고객센터로 문의해 주세요.')
   }
 </script>
 <div id="footer"></div>

@@ -12,25 +12,22 @@
   <link rel="canonical" href="https://resetlist.kr/trade/register/">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    .step-indicator {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 24px 0 16px;
-    }
-    .step {
-      width: 30px; height: 30px;
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 700;
-      background: var(--border); color: var(--text-muted);
-      transition: all 0.3s;
-    }
-    .step.active { background: #111; color: #fff; }
-    .step.done { background: #10b981; color: #fff; }
-    .step-line { flex: 1; max-width: 48px; height: 2px; background: var(--border); }
-
+    .sell-heading { display:flex; align-items:center; justify-content:space-between; margin:22px 0 16px; }
+    .sell-heading h1 { margin:0; }
+    .sell-heading a { font-size:13px; font-weight:700; color:var(--primary); }
+    .step-indicator { display:flex; align-items:center; gap:7px; margin-bottom:22px; }
+    .step { font-size:12px; font-weight:700; background:#f5f5f7; color:#606371; padding:7px 10px; border-radius:20px; }
+    .step.active { background:var(--primary); color:white; }
+    .step.done { color:#5835cf; background:#f1edff; }
+    .step-line { flex:1; height:1px; background:var(--border); }
+    .step-panel .section-title { font-size:18px; }
+    .step-panel .btn-full { min-height:48px; }
+    .step-panel .form-input, .step-panel .form-textarea { font-size:16px; }
+    .quick-hint { margin:8px auto; text-align:center; color:#616372; font-size:12px; line-height:1.6; }
+    .sell-actions { position:sticky; bottom:0; background:white; padding:10px 0 calc(10px + env(safe-area-inset-bottom)); z-index:5; display:flex; gap:8px; }
+    .sell-actions .btn { min-height:46px; }
+    .stock-extra { margin-bottom:18px; font-size:14px; }
+    .stock-extra summary { cursor:pointer; padding:10px 0; }
     .step-panel { display: none; }
     .step-panel.active { display: block; }
 
@@ -313,39 +310,6 @@
       object-fit: cover;
     }
 
-    /* 일괄 등록 링크 버튼 */
-    .bulk-link-btn {
-      display: block;
-      text-align: center;
-      margin-top: 12px;
-      padding: 11px 14px;
-      min-height: 44px;
-      background: #f3f0ff;
-      border: 1.5px solid #6c47ff;
-      border-radius: 8px;
-      color: #6c47ff;
-      font-size: 13px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: background 0.15s, box-shadow 0.15s;
-      box-sizing: border-box;
-      line-height: 1.5;
-    }
-    .bulk-link-btn:hover {
-      background: #ede9ff;
-      box-shadow: 0 2px 10px rgba(108,71,255,0.18);
-    }
-    .bulk-contact-hint {
-      margin: 8px 0 0;
-      font-size: 13px;
-      color: #aaa;
-      text-align: center;
-    }
-    .bulk-contact-hint a {
-      color: #6c47ff;
-      text-decoration: underline;
-    }
-
     /* 캐릭터 추가 요청 버튼 */
     .char-req-btn {
       width: 100%;
@@ -426,25 +390,10 @@
 <div id="navbar"></div>
 
 <div style="max-width:560px;margin:0 auto;padding:0 20px 60px;flex:1;">
-  <div class="sell-intro">
-    <h1 class="sell-intro-title">리세계·돌계 판매 등록</h1>
-    <p class="sell-intro-sub">등록비도 중개 수수료도 <b>0원</b>이에요. 판매 대금은 전액 판매자 몫입니다.</p>
-    <ul class="sell-intro-points">
-      <li><b>가입만 하면 내 상점</b>이 자동으로 만들어져요</li>
-      <li>보유 캐릭터를 등록하면 <b>그 캐릭터를 찾는 구매자에게 검색으로 노출</b>돼요</li>
-      <li>캐릭터 없이 재화만 있는 <b>돌계</b>도 수량만 적으면 등록돼요</li>
-      <li>등록 후엔 <b>끌어올리기</b>로 5분마다 무료로 상단에 올릴 수 있어요</li>
-    </ul>
+  <div class="sell-heading">
+    <h1 class="sell-intro-title">판매계정 등록</h1>
+    <a href="/trade/bulk/">여러 계정 등록 →</a>
   </div>
-
-  <div class="step-indicator">
-    <div class="step active" id="step-dot-1">1</div>
-    <div class="step-line"></div>
-    <div class="step" id="step-dot-2">2</div>
-    <div class="step-line"></div>
-    <div class="step" id="step-dot-3">3</div>
-  </div>
-
   <!-- STEP 1: 게임/서버 선택 -->
   <div class="step-panel active" id="panel-1">
     <div class="section-title" style="margin-bottom:20px;">게임과 서버를 선택하세요</div>
@@ -460,16 +409,11 @@
         <option value="">서버 선택</option>
       </select>
     </div>
-    <button class="btn btn-primary btn-full" onclick="proceedFromGame()" style="margin-top:4px;">다음 →</button>
-    <a href="/trade/bulk/" class="bulk-link-btn">📦 대행이신가요? 여러 계정 한번에 올리기 →</a>
-    <p class="bulk-contact-hint">더 많은 계정을 한번에 등록하길 원하시나요? <a href="/contact/">문의하기</a>로 알려주세요</p>
   </div>
-
-  <!-- STEP: 계정 구성 (캐릭터 + 재화, 둘 다 자유롭게) -->
-  <div class="step-panel" id="panel-2">
-    <div class="section-title" style="margin-bottom:6px;">계정에 뭐가 들어있나요?</div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;line-height:1.5;">보유 캐릭터와 재화를 자유롭게 넣어주세요. 캐릭터만, 재화만, 둘 다 넣어도 되고 <b>아무것도 안 골라도</b> 괜찮아요. 그럴 땐 다음 단계의 계정 설명에 적어주세요.</div>
-
+  <details id="contents" class="stock-extra">
+    <summary>캐릭터 · 재화 추가 (선택)</summary>
+    <div class="step-panel active" id="panel-2">
+    <p class="quick-hint" style="margin-bottom:12px">게임을 선택하면 캐릭터와 재화를 추가할 수 있어요.</p>
     <!-- UID 자동 불러오기 (원신 선택 시에만 표시) -->
     <div id="uid-lookup-section" style="display:none;background:#f8f5ff;border:1.5px solid #e0d4ff;border-radius:12px;padding:14px;margin-bottom:16px;">
       <div style="font-size:13px;font-weight:700;color:#6c47ff;margin-bottom:10px;">✨ UID로 캐릭터 자동 불러오기 (원신 · ZZZ · 스타레일)</div>
@@ -482,7 +426,7 @@
           style="padding:8px 16px;background:#6c47ff;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">조회</button>
       </div>
       <div id="uid-result" style="display:none;font-size:12px;margin-top:8px;"></div>
-      <div style="font-size:11px;color:#a78bfa;margin-top:6px;">쇼케이스에 올린 캐릭터(최대 8개)가 자동 선택돼요. 직접 추가·제거도 가능해요.</div>
+      <div style="font-size:11px;color:#a78bfa;margin-top:6px;">쇼케이스에 올린 캐릭터(최대 8개)가 자동 선택돼요. 새 글에 입력한 UID는 비공개로 저장하며 동일 게임에서 같은 판매자의 중복 등록을 막아요. UID 한 개당 재고는 1개예요.</div>
     </div>
 
     <div class="selected-chars-bar" id="selected-chars">
@@ -505,37 +449,25 @@
       <div class="currency-grid" id="currency-grid"></div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-top:16px;">
-      <button class="btn btn-outline" onclick="goToStep('game')" style="flex:1;">← 이전</button>
-      <button class="btn btn-primary" onclick="proceedFromContents()" style="flex:2;">다음 →</button>
     </div>
-  </div>
-
-  <!-- STEP: 가격/연락처 -->
-  <div class="step-panel" id="panel-3">
-    <div class="section-title" style="margin-bottom:20px;">가격과 연락처를 입력하세요</div>
-
-    <div class="summary-box" id="summary-box"></div>
-
+  </details>
+  <div class="step-panel active" id="panel-3">
     <div class="form-group">
-      <label class="form-label">판매가격 <span style="color:red">*</span></label>
+      <label class="form-label" for="price-input">판매가격 <span style="color:red">*</span></label>
       <div class="price-input-wrap">
         <input type="text" inputmode="numeric" class="form-input" id="price-input" placeholder="50,000" oninput="handlePriceInput(this)">
         <span class="price-unit">원</span>
       </div>
     </div>
-    <div class="form-group">
-      <label class="form-label">재고 수량</label>
+    <details class="stock-extra">
+      <summary>재고 수량 (기본 1개)</summary>
       <div class="stock-row">
         <input type="number" class="form-input stock-input-box" id="stock-input" value="1" min="1" max="99">
-        <label class="always-on-label" title="판매완료 처리돼도 자동으로 다시 판매중이 되지 않아요. 재고만 표기용">
-          <input type="checkbox" id="always-on-checkbox">
-          상시판매 <span class="always-on-hint">ⓘ</span>
-        </label>
+        <span style="font-size:12px">서로 다른 계정 수만 입력해 주세요. 거래마다 재고 번호를 배정해요.</span>
       </div>
-    </div>
+    </details>
     <div class="form-group">
-      <label class="form-label">계정 설명 <span style="color:var(--text-muted);font-size:12px;">(선택)</span></label>
+      <label class="form-label" for="desc-input">계정 설명 <span style="color:var(--text-muted);font-size:12px;">(선택)</span></label>
       <textarea class="form-textarea" id="desc-input" placeholder="계정 상태, 보유 캐릭터·재화 등 자유롭게 적어주세요"></textarea>
     </div>
     <div class="form-group">
@@ -544,25 +476,21 @@
       <input type="file" id="img-file-input" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:none" onchange="handleImageSelect(this.files); this.value=''">
       <div style="font-size:12px;color:#94a3b8;margin-top:6px;">계정 화면·보유 캐릭터 스크린샷을 올리면 구매 문의가 훨씬 잘 와요</div>
     </div>
-    <div class="form-group">
-      <label class="form-label">카카오 오픈채팅 링크 <span style="color:red">*</span></label>
-      <input type="url" class="form-input" id="contact-input" placeholder="https://open.kakao.com/o/...">
-      <div style="font-size:12px;color:#888;margin-top:6px;">구매 신청 후에만 구매자에게 공개돼요</div>
-    </div>
-
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-outline" onclick="goToStep('chars')" style="flex:1;">← 이전</button>
-      <button class="btn btn-primary" onclick="submitListing()" style="flex:2;" id="submit-btn">판매글 등록</button>
+    <p class="quick-hint">카톡 링크 없이 리세리스트 채팅으로 문의를 받아요.<br>판매 수수료 0원 · 구매자와 직접 거래</p>
+    <div class="sell-actions">
+      <button class="btn btn-primary" onclick="submitListing()" style="flex:2;" id="submit-btn">판매계정 등록</button>
     </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
+
 <script>
   document.getElementById('navbar').innerHTML = renderNavbar('sell')
   loadAndRenderGameUI(null)
 
+  let loadingEdit = true
   let selectedGameId = null
   let selectedGame = null
   let selectedServerId = null
@@ -576,6 +504,12 @@
   const currencyStore = {}  // id → currency 객체
 
   async function init() {
+    const { data: { session } } = await db.auth.getSession()
+    if (!session) {
+      location.replace('/auth/?next=' + encodeURIComponent(location.pathname + location.search))
+      return
+    }
+
     const params = new URLSearchParams(location.search)
     editListingId = params.get('edit') || null
 
@@ -606,14 +540,19 @@
     // 수정 모드: 기존 데이터 불러오기
     if (editListingId) {
       const { data: listing } = await db.from('Listing')
-        .select(`id, price, description, gameId, serverId, type, stock, isAlwaysOn, images,
+        .select(`id, price, description, chatLocked, chatCapacity, status, gameId, serverId, type, stock, isAlwaysOn, images,
           game:Game(id, nameKo, slug, emoji, imageUrl),
           server:Server(id, nameKo),
           characters:ListingCharacter(count, character:Character(id, nameKo, tier, imageUrl)),
           currencies:ListingCurrency(amount, currency:Currency(id, nameKo, imageUrl, sortOrder))`)
-        .eq('id', editListingId).single()
-      if (!listing) { alert('판매글을 찾을 수 없어요'); return }
+        .eq('id', editListingId).eq('userId', session.user.id).single()
+      if (!listing) { alert('판매계정을 찾을 수 없어요'); location.replace('/trade/'); return }
 
+      if (listing.chatLocked || listing.status !== 'active') {
+        alert('거래 중이거나 판매 완료된 계정은 수정할 수 없어요.')
+        location.replace('/chat/'); return
+      }
+      if (listing.chatCapacity != null) document.getElementById('stock-input').disabled=true
       // 게임 선택
       if (games.find(g => g.id === listing.gameId)) {
         await selectGame(listing.gameId)
@@ -651,24 +590,29 @@
 
       // 가격/재고/설명/연락처
       document.getElementById('price-input').value = listing.price ? Number(listing.price).toLocaleString('ko-KR') : ''
+      document.querySelector('details.stock-extra:not(#contents)').open = listing.stock > 1 || !!listing.isAlwaysOn
       document.getElementById('stock-input').value = listing.stock ?? 1
-      document.getElementById('always-on-checkbox').checked = !!listing.isAlwaysOn
       document.getElementById('desc-input').value = listing.description ?? ''
-      const {data:contact}=await db.from('Listing').select('kakaoOpenChatUrl').eq('id',editListingId).single()
-      document.getElementById('contact-input').value = contact?.kakaoOpenChatUrl ?? ''
       listingImages = (Array.isArray(listing.images) ? listing.images : []).map(u => ({ url: u }))
       renderImageGrid()
 
-      goToStep('chars')
+      document.getElementById('contents').open = !!(listing.characters?.length || listing.currencies?.length)
     }
+    loadingEdit=false
   }
 
   async function selectGame(gameId) {
     const g = gameStore[gameId]
     if (!g) return
+    if (selectedGameId === g.id && selectedServerId) return
+    document.getElementById('uid-input').value=''
+    selectedServerId = null
     selectedGameId = g.id
     selectedGame = g
+    document.getElementById('char-grade-list').replaceChildren()
+    document.getElementById('currency-section').style.display='none'
     selectedChars = {}
+    renderSelectedChars()
     allChars = []
     allCurrencies = []
     selectedCurrencies = {}
@@ -681,23 +625,32 @@
     const serverSel = document.getElementById('server-select')
     serverSel.innerHTML = '<option value="">서버 선택</option>'
     const { data: servers } = await db.from('Server').select('id, nameKo').eq('gameId', g.id)
+    if (selectedGame !== g) return
     servers?.forEach(s => {
       const opt = document.createElement('option')
       opt.value = s.id; opt.textContent = s.nameKo; serverSel.appendChild(opt)
     })
+    if (servers?.length === 1) {
+      serverSel.value = servers[0].id
+      selectedServerId = serverSel.value
+    }
     serverSel.onchange = () => { selectedServerId = serverSel.value }
 
     document.getElementById('server-group').style.display = 'block'
+    document.getElementById('uid-lookup-section').style.display = ['genshin','zzz','starrail'].includes(g.slug)?'block':'none'
+    if (!editListingId || !loadingEdit) await loadChars()
   }
 
   async function loadChars() {
     if (!selectedGameId) return
+    const gameId = selectedGameId
     const { data: chars } = await db
       .from('Character')
       .select('id, nameKo, tier, imageUrl')
       .eq('gameId', selectedGameId)
       .eq('isActive', true)
       .order('nameKo')
+    if (gameId !== selectedGameId) return
     allChars = chars ?? []
     const searchEl = document.getElementById('char-search')
     if (searchEl) searchEl.value = ''
@@ -707,6 +660,7 @@
 
   async function loadCurrencies() {
     if (!selectedGameId) return
+    const gameId = selectedGameId
     const { data: currencies } = await db
       .from('Currency')
       .select('id, nameKo, imageUrl, sortOrder')
@@ -714,6 +668,7 @@
       .eq('isActive', true)
       .order('sortOrder')
       .order('nameKo')
+    if (gameId !== selectedGameId) return
     allCurrencies = currencies ?? []
     currencies?.forEach(c => { currencyStore[c.id] = c })
     renderCurrencyGrid()
@@ -916,75 +871,6 @@
     `).join('')
   }
 
-  // 단계 흐름: game → chars(캐릭터+재화 한 화면) → price
-  const STEP_PANEL_MAP = { game: 'panel-1', chars: 'panel-2', price: 'panel-3' }
-  const STEP_DOT_INDEX = { game: 1, chars: 2, price: 3 }
-
-  function goToStep(step) {
-    if (step === 'price') renderSummary()
-
-    document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'))
-    document.getElementById(STEP_PANEL_MAP[step])?.classList.add('active')
-
-    const idx = STEP_DOT_INDEX[step] || 1
-    document.querySelectorAll('.step').forEach((s, i) => {
-      s.classList.remove('active', 'done')
-      if (i + 1 < idx) s.classList.add('done')
-      else if (i + 1 === idx) s.classList.add('active')
-    })
-  }
-
-  async function proceedFromGame() {
-    if (!selectedGameId) { alert('게임을 선택해주세요'); return }
-    const serverVal = document.getElementById('server-select').value
-    if (!serverVal) { alert('서버를 선택해주세요'); return }
-    selectedServerId = serverVal
-
-    const uidSection = document.getElementById('uid-lookup-section')
-    const isUidGame = selectedGame?.slug === 'genshin' || selectedGame?.slug === 'zzz' || selectedGame?.slug === 'starrail'
-    if (uidSection) uidSection.style.display = isUidGame ? 'block' : 'none'
-
-    await loadChars()   // 캐릭터 + 재화 함께 로드
-    goToStep('chars')
-  }
-
-  // 캐릭터·재화는 선택 사항 (아무것도 안 골라도 설명으로 대체 가능)
-  function proceedFromContents() {
-    goToStep('price')
-  }
-
-  function renderSummary() {
-    const selectedCard = document.querySelector('.game-select-card.selected .game-name')
-    const gameText = selectedCard?.textContent ?? ''
-    const serverSel = document.getElementById('server-select')
-    const serverText = serverSel.options[serverSel.selectedIndex]?.text ?? ''
-
-    const charsHtml = Object.keys(selectedChars).length > 0
-      ? `<div class="summary-chars">${Object.values(selectedChars).map(({ char: c, count }) => `
-            <div class="summary-char-card">
-              ${c.imageUrl ? `<img src="${c.imageUrl}" alt="${c.nameKo}">` : ''}
-              <span>${c.nameKo}${count > 1 ? ` ×${count}` : ''}</span>
-            </div>
-          `).join('')}</div>`
-      : '<strong style="color:var(--text-muted);">선택 안 함</strong>'
-
-    const currencyEntries = Object.values(selectedCurrencies)
-    const currenciesHtml = currencyEntries.length > 0
-      ? `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">${currencyEntries.map(({ currency: c, amount }) => `
-          <div class="summary-char-card">
-            ${c.imageUrl ? `<img src="${c.imageUrl}" alt="${c.nameKo}" style="width:20px;height:20px;border-radius:5px;object-fit:cover;">` : '<span style="font-size:14px;">💎</span>'}
-            <span>${c.nameKo} ${amount.toLocaleString()}</span>
-          </div>`).join('')}</div>`
-      : '<strong style="color:var(--text-muted);">입력 안 함</strong>'
-
-    document.getElementById('summary-box').innerHTML = `
-      <div class="summary-row"><span>게임</span><strong>${gameText}</strong></div>
-      <div class="summary-row"><span>서버</span><strong>${serverText}</strong></div>
-      <div class="summary-row"><span>캐릭터</span>${charsHtml}</div>
-      ${currencyEntries.length > 0 ? `<div class="summary-row"><span>보유 재화</span>${currenciesHtml}</div>` : ''}
-    `
-  }
-
   // ===== UID 조회 (원신 / ZZZ / 스타레일) =====
   let genshinCharMap = null
   let zzzCharMap = null
@@ -1184,21 +1070,21 @@
     return urls
   }
 
+  const publishRequest=crypto.randomUUID()
   async function submitListing() {
+    if(loadingEdit) return
     const price = Number(document.getElementById('price-input').value.replace(/,/g, ''))
-    const contact = document.getElementById('contact-input').value.trim()
-    // type 컬럼은 CHECK 제약 때문에 값이 필요 — 화면에서는 구분 없이 'reroll' 고정
-    const listingType = 'reroll'
     let stock = parseInt(document.getElementById('stock-input').value, 10)
     if (!stock || stock < 1) stock = 1
     if (stock > 99) stock = 99
-    const isAlwaysOn = document.getElementById('always-on-checkbox').checked
+    const accountUid = !editListingId && ['genshin','zzz','starrail'].includes(selectedGame?.slug) ? document.getElementById('uid-input').value.trim() || null : null
+    if (accountUid && (!/^\d{6,12}$/.test(accountUid) || stock!==1)) return alert('UID가 있는 계정은 6~12자리 UID와 재고 1개로 등록하세요.')
 
-    if (!selectedServerId) { alert('서버를 선택해주세요'); goToStep('game'); return }
-    if (!price || price <= 0) { alert('판매가격을 입력해주세요'); return }
-    if (!contact) { alert('카카오 오픈채팅 링크를 입력해주세요'); return }
+    if (!selectedServerId) { alert('서버를 선택해주세요'); window.scrollTo(0,0); return }
+    if (!Number.isSafeInteger(price) || price <= 0 || price > 999999999) { alert('판매가격을 입력해주세요'); return }
 
     const btn = document.getElementById('submit-btn')
+    if (btn.disabled) return
     btn.disabled = true; btn.textContent = '등록 중...'
 
     try {
@@ -1206,7 +1092,6 @@
       if (!authUser) return
 
       const desc = document.getElementById('desc-input').value || null
-      const updatedAt = new Date().toISOString()
 
       // 이미지 업로드 (신규 파일만 올라가고, 기존 URL 은 그대로 유지)
       let images = []
@@ -1216,77 +1101,20 @@
         btn.textContent = '등록 중...'
       }
 
-      if (editListingId) {
-        // 수정 모드
-        const { error } = await db.from('Listing').update({
-          gameId: selectedGameId,
-          serverId: selectedServerId,
-          type: listingType,
-          stock,
-          isAlwaysOn,
-          price,
-          description: desc,
-          kakaoOpenChatUrl: contact,
-          images,
-          updatedAt,
-        }).eq('id', editListingId)
-        if (error) throw error
-
-        // 캐릭터 재등록
-        await db.from('ListingCharacter').delete().eq('listingId', editListingId)
-        if (Object.keys(selectedChars).length > 0) {
-          await db.from('ListingCharacter').insert(
-            Object.values(selectedChars).map(({ char: c, count }) => ({ listingId: editListingId, characterId: c.id, count }))
-          )
-        }
-        // 재화 재등록
-        await db.from('ListingCurrency').delete().eq('listingId', editListingId)
-        if (Object.keys(selectedCurrencies).length > 0) {
-          await db.from('ListingCurrency').insert(
-            Object.values(selectedCurrencies).map(({ currency: c, amount }) => ({ listingId: editListingId, currencyId: c.id, amount }))
-          )
-        }
-        alert('판매글이 수정됐어요!')
-        window.location.href = '/listing/?id=' + editListingId
-      } else {
-        // 신규 등록
-        const listingId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
-        const { data: listing, error } = await db.from('Listing').insert({
-          id: listingId,
-          userId: authUser.id,
-          gameId: selectedGameId,
-          serverId: selectedServerId,
-          type: listingType,
-          stock,
-          isAlwaysOn,
-          price,
-          description: desc,
-          kakaoOpenChatUrl: contact,
-          images,
-          status: 'active',
-          viewCount: 0,
-          createdAt: updatedAt,
-          updatedAt,
-        }).select('id').single()
-        if (error) throw error
-
-        if (Object.keys(selectedChars).length > 0) {
-          await db.from('ListingCharacter').insert(
-            Object.values(selectedChars).map(({ char: c, count }) => ({ listingId: listing.id, characterId: c.id, count }))
-          )
-        }
-        if (Object.keys(selectedCurrencies).length > 0) {
-          await db.from('ListingCurrency').insert(
-            Object.values(selectedCurrencies).map(({ currency: c, amount }) => ({ listingId: listing.id, currencyId: c.id, amount }))
-          )
-        }
-        alert('판매글이 등록됐어요!')
-        window.location.href = '/'
-      }
+      const {data:ids,error}=await db.rpc('rl_publish',{p_posts:[{
+        request:publishRequest,edit:editListingId,game:selectedGameId,server:selectedServerId,uid:accountUid,
+        stock,price,images,description:desc,
+        chars:Object.values(selectedChars).map(({char:c,count})=>({id:c.id,count})),
+        currencies:Object.values(selectedCurrencies).map(({currency:c,amount})=>({id:c.id,amount}))
+      }]})
+      if (error?.code==='23505' && error.message.includes('rl_publish_once')) throw Error('이미 등록된 요청이에요. 내 상점에서 확인하세요.')
+      if (error?.code==='23505' && accountUid) throw Error('이미 등록한 UID예요. 내 상점에서 기존 글을 확인하세요.')
+      if (error) throw error
+      window.location.href='/listing/?id='+encodeURIComponent(ids[0])
     } catch (e) {
       console.error(e)
       alert('에러: ' + (e?.message ?? JSON.stringify(e)))
-      btn.disabled = false; btn.textContent = '판매글 등록'
+      btn.disabled = false; btn.textContent = editListingId ? '수정 완료' : '판매계정 등록'
     }
   }
 
@@ -1335,17 +1163,6 @@
       if (!authUser) return
 
       const { data: { session } } = await db.auth.getSession()
-
-      // === INSERT debug (제거 예정) ===
-      const _debugUid = session?.user?.id
-      console.log('=== CharacterRequest INSERT debug ===')
-      console.log('requireAuth() authUser.id:', authUser.id)
-      console.log('session.user.id:', _debugUid)
-      console.log('match:', authUser.id === _debugUid)
-      console.log('JWT exists:', !!session?.access_token)
-      console.log('JWT prefix:', session?.access_token?.slice(0, 20))
-      console.log('payload:', { userId: authUser.id, gameId, characterName })
-      // === /debug ===
 
       const { data: inserted, error } = await db.from('CharacterRequest').insert({
         userId: authUser.id,

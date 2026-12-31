@@ -28,7 +28,8 @@ function renderListingCard(listing) {
   const gameImageUrl = listing.game?.imageUrl ?? ''
   const gameName = listing.game?.nameKo ?? ''
   const serverName = listing.server?.nameKo ?? ''
-  const nickname = listing.user?.nickname ?? '익명'
+  const safe = s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const nickname = safe(listing.user?.nickname ?? '익명')
   const sellerGrade = listing.user?.sellerGrade ?? ''
   const artClass = getArtClass(gameSlug)
   const stock = listing.stock ?? 1
@@ -149,12 +150,12 @@ function renderListingCard(listing) {
   const dimClass = isSold ? ' card-sold' : (isTrading ? ' card-trading' : '')
   const wrapOpen = isBlocked
     ? `<div class="card${dimClass}">`
-    : `<a href="/listing/?id=${listing.id}" class="card${dimClass}">`
+    : `<a href="/listing/?id=${encodeURIComponent(listing.id)}" class="card${dimClass}">`
   const wrapClose = isBlocked ? `</div>` : `</a>`
 
   return wrapOpen + `
       <div class="card-hero ${artClass}${heroTier ? ' hero-' + heroTier : ''}">
-        ${heroImg ? `<img class="card-hero-img${heroImgClass}" src="${heroImg}" alt="${heroName}"${heroOnError}>` : ''}
+        ${heroImg ? `<img class="card-hero-img${heroImgClass}" src="${safe(heroImg)}" alt="${heroName}"${heroOnError}>` : ''}
         <div class="card-hero-shade"></div>
         ${centerOverlay}
         <div class="card-hero-top">
@@ -168,7 +169,7 @@ function renderListingCard(listing) {
       </div>
       ${stripHtml ? `<div class="card-strip">${stripHtml}</div>` : `<div class="card-strip is-empty"></div>`}
       <div class="card-body">
-        ${listing.description ? `<p class="card-desc">${listing.description.replace(/\r?\n/g, ' ').trim()}</p>` : ''}
+        ${listing.description ? `<p class="card-desc">${safe(listing.description).replace(/\r?\n/g, ' ').trim()}</p>` : ''}
         <div class="card-footer">
           <div class="card-price-wrap">
             <span class="card-price">${formatPrice(listing.price)}</span>
@@ -282,20 +283,7 @@ async function loadListings({ container, gameSlug, serverId, page = 1, limit = 1
     const hasMore = listings.length > limit
     const pageListings = listings.slice(0, limit)
 
-    // Listing.status가 'trading'인데 실제 활성 Trade가 없으면 active로 보정
-    const tradingIds = pageListings.filter(l => l.status === 'trading').map(l => l.id)
-    let activeTradeIds = new Set()
-    if (tradingIds.length > 0) {
-      const { data: activeTrades } = await db
-        .from('Trade')
-        .select('listingId')
-        .in('listingId', tradingIds)
-        .in('status', ['active', 'seller_confirmed'])
-      activeTradeIds = new Set((activeTrades ?? []).map(t => t.listingId))
-    }
-    const corrected = pageListings.map(l =>
-      l.status === 'trading' && !activeTradeIds.has(l.id) ? { ...l, status: 'active' } : l
-    )
+    const corrected = pageListings
 
     if (append) {
       const existingGrid = el.querySelector('.listings-grid')

@@ -1,0 +1,71 @@
+body{background:#f5f6fa;color:#201f30;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:minmax(276px,32%) minmax(0,1fr);width:min(1080px,100%);flex:1;min-height:0;margin:18px auto;background:white;border:1px solid #e5e5ec;border-radius:20px;overflow:hidden}
+main *{min-width:0}
+aside,#room,#empty{display:flex;flex-direction:column;min-height:0}
+aside{border-right:1px solid #eaeaf0}
+header,#filters,.actions,#send,.line,.pair{display:flex;align-items:center;gap:8px}
+header{padding:12px 16px;border-bottom:1px solid #eee;min-height:58px}
+header b,h1,.grow{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+h1,h2{font-size:20px;letter-spacing:-.6px}
+main a,main button,dialog button,#attach{font:inherit;font-size:13px;font-weight:650;border:0;cursor:pointer;color:#474653;padding:10px 12px;border-radius:10px;background:#f3f4f7;text-decoration:none;white-space:nowrap}
+main a{background:none;color:#6540dc;padding:6px 0}
+button.primary{background:#6242ea;color:white}
+button:disabled{opacity:.6;cursor:wait}
+#filters{padding:14px 12px;gap:5px}
+#filters button{border-radius:22px;padding:8px 12px}
+.selected,#chats button:hover{background:#f1edff;color:#5131cb}
+#chats,#stream,#deal{overflow:auto;overscroll-behavior:contain}
+#chats{padding:0 8px 20px;color:#66657a;font-size:13px}
+#chats button{display:block;width:100%;text-align:left;padding:14px 12px;margin-bottom:3px;background:white}
+#chats .selected{background:#f1eeff}
+#chats b{font-size:15px}
+small,time,#chats p{font-size:12px;color:#737284;font-weight:400}
+#chats p,.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:5px 0}
+.pair{justify-content:space-between}
+.tag,.count{font-size:11px;color:#5934cb;background:#eee9ff;padding:4px 8px;border-radius:8px;font-weight:700}
+.count{background:#6141e7;color:white;border-radius:22px}
+#empty{justify-content:center;align-items:center;gap:12px;font-size:14px;color:#74738a}
+#empty strong{color:#2f2c45;font-size:18px}
+#back{font-size:28px;background:none;padding:0 8px}
+#deal{padding:12px 18px;flex:none;max-height:40dvh;box-shadow:0 2px 9px #22223308;z-index:1}
+#deal strong{font-size:18px}
+#deal p,dialog p{font-size:13px;line-height:1.55;color:#5e5e73;margin:6px 0;word-break:keep-all}
+#deal .bank{padding:9px;background:#f3f2ff;color:#46348a;border-radius:8px;overflow-wrap:anywhere;user-select:all}
+.actions{flex-wrap:wrap;margin-top:9px}
+.actions button{min-height:42px;flex:1}
+#stream{flex:1;background:#f5f6fb;padding:14px 18px;overflow-anchor:none}
+.event{margin:10px auto;text-align:center;font-size:12px;line-height:1.55;color:#656579;word-break:keep-all;overflow-wrap:anywhere}
+.bubble{display:flex;gap:6px;align-items:end;margin-top:9px}
+.bubble div{max-width:76%;background:white;padding:10px 13px;border-radius:4px 16px 16px 16px;font-size:15px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.mine{flex-direction:row-reverse}
+.mine div{background:#6242ea;color:white;border-radius:16px 4px 16px 16px}
+.bubble time{font-size:10px;white-space:pre-line;text-align:center}
+.bubble img{width:min(260px,100%);max-height:230px;object-fit:contain;display:block;cursor:zoom-in}
+#send{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #eaeaf0}
+#send input,#fields input,#fields textarea{font:inherit;font-size:16px;background:#f6f6fa;border:1px solid #e6e6ee;border-radius:12px;padding:12px;width:100%}
+#send input{flex:1}
+#attach{font-size:20px;padding:8px 11px}
+#send button{min-height:44px}
+dialog{width:min(420px,94vw);border:0;border-radius:20px;padding:22px;margin:auto;max-height:90dvh}
+dialog::backdrop{background:#17152b77}
+#fields label{display:block;font-size:13px;font-weight:600;margin:12px 0}
+#fields input{margin-top:6px}
+#notice{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);padding:12px 16px;background:#211d35;color:white;border-radius:14px;z-index:200;max-width:92vw;width:max-content;font-size:14px}
+@media(max-width:720px){main{display:flex;margin:0;border:0;border-radius:0}aside,#room{width:100%}body.inside aside,body.inside #navbar,#empty{display:none}#deal{padding:8px 14px}#stream{padding:10px 12px}#room header{min-height:48px;padding:7px 12px}#room header button{padding:6px 10px}#deal .actions button{padding:8px;min-height:40px}dialog{width:100%;max-width:none;margin:auto auto 0;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+#fields input[type=checkbox]{width:auto;margin:0 8px 0 0;accent-color:#6242ea}
+
+/* Keep input and actions reachable when a mobile keyboard reduces viewport height. */
+#room header,#send{flex-shrink:0}
+#send input{min-width:0}
+#stream{min-height:0}
+#fields input{box-sizing:border-box}
+@media(max-width:720px){
+ #deal .actions button,#room header button,#attach{min-height:44px}
+ #deal .actions{gap:6px}
+ #deal .actions button{flex:1}
+}
+@media(max-height:520px){
+ #deal{max-height:34dvh}
+ #send{padding-block:5px}
+}
