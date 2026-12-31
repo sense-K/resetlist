@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "@cf-wasm/photon": "^0.4.2",
+    "esbuild": "^0.28.2",
+    "image-size": "^2.4.0"
+  },
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

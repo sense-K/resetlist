@@ -145,7 +145,8 @@ export async function fetchCharacters(options = {}) {
     const data = await raw(base + 'records/released.json')
     const rows = await pool(Object.entries(data.combatants), async ([id, c]) => {
       if (!/^\d+$/.test(id) || !/^[-a-z0-9]+$/.test(c.slug)) throw Error('잘못된 전투원 ID')
-      return combatant(id, c, await raw(base + 'src/content/docs/combatants/' + c.slug + '.md', false))
+      const load=async()=>combatant(id,c,await raw(base+'src/content/docs/combatants/'+c.slug+'.md',false))
+      return options.detail ? options.detail(id,load) : load()
     })
     if (rows.filter((r) => r.nameKo).length < 20) throw Error('한국어 이름 누락')
     return rows

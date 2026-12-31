@@ -98,6 +98,7 @@ export async function prepare(db, g, options = {}) {
     audit,
     manual: mode === 'preview' || mode === 'apply',
     read: options.read,
+    digest: options.digest,
   })
   const refreshed = mode === 'apply' && token !== g.result.token
   if (refreshed) mode = 'preview'
@@ -231,6 +232,7 @@ async function finish(db, g, p, options) {
 export async function processJob(db, g, options = {}) {
   try {
     const p = await prepare(db, g, options)
+    if (options.defer?.()) return 'pending'
     await pool(
       p.selected,
       async (c) => {
@@ -238,8 +240,10 @@ export async function processJob(db, g, options = {}) {
       },
       3,
     )
+    if (options.defer?.()) return 'pending'
     return await finish(db, g, p, options)
   } catch (e) {
+    if (options.defer?.()) return 'pending'
     const error = e.code
       ? '저장 또는 연결 오류 ' + String(e.code).slice(0, 12)
       : e.message.replace(/https?:\S+/g, '[주소]').slice(0, 180)
@@ -273,7 +277,7 @@ export async function drain(db, slug = null) {
   }
   return failures
 }
-if (import.meta.main) {
+export async function runDaemon() {
   const db = await connect()
   try {
     for (;;) {
@@ -289,3 +293,5 @@ if (import.meta.main) {
     await db.end()
   }
 }
+
+if (import.meta.main && typeof Deno === 'undefined') await runDaemon()

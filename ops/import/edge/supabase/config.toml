@@ -1,0 +1,4 @@
+project_id = "resetlist"
+[functions.rl-catalog]
+verify_jwt = false
+entrypoint = "./functions/rl-catalog/index.js"

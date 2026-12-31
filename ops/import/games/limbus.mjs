@@ -120,7 +120,7 @@ export async function fetchCharacters(options = {}) {
     const missing = ko.dataList.filter((x) => x.id >= 10101 && x.id < 11300 && !ids.has(String(x.id)))
     if (missing.length) {
       try {
-        const more = await browserRows(options)
+        const more = options.offlineBrowser ? [] : await browserRows(options)
         if (more.length >= rows.length) return more
       } catch {}
       for (const m of missing)

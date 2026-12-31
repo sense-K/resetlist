@@ -24,7 +24,7 @@ async function getJson(url) {
 }
 const slugify = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-+|-+$)/g, '') || null
 
-export async function fetchCharacters() {
+export async function fetchCharacters({detail}={}) {
   const names = await getJson(`${API}/characters?query=names&matchCategories=true&queryLanguages=Korean&resultLanguage=Korean`)
   if (!Array.isArray(names) || !names.length) throw new Error('캐릭터 이름 목록을 못 받음')
   const targets = names.filter(n => !TRAVELER.has(n))
@@ -34,14 +34,17 @@ export async function fetchCharacters() {
   const BATCH = 5
   for (let i = 0; i < targets.length; i += BATCH) {
     const batch = targets.slice(i, i + BATCH)
-    const results = await Promise.all(batch.map(async name => {
+    const fetchOne = async name => {
       const qs = encodeURIComponent(name)
       const [kr, en] = await Promise.all([
         getJson(`${API}/characters?query=${qs}&queryLanguages=Korean&resultLanguage=Korean`),
         getJson(`${API}/characters?query=${qs}&queryLanguages=Korean&resultLanguage=English`),
       ])
-      return { name, kr, en }
-    }))
+      if (!kr?.name) return {name}
+      const {rarity,elementText,weaponText,region,images}=kr
+      return {name,kr:{name:kr.name,rarity,elementText,weaponText,region,images},en:{name:en?.name}}
+    }
+    const results = await Promise.all(batch.map(name=>detail ? detail(name,()=>fetchOne(name)) : fetchOne(name)))
     for (const { name, kr, en } of results) {
       if (!kr?.name) { failed.push(name); continue }
       out.push({

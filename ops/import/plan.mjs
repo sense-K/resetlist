@@ -76,6 +76,7 @@ export async function plan({
   audit = false,
   manual = false,
   read = portrait,
+  digest = bytes => createHash('sha256').update(bytes).digest('hex'),
   now = Date.now(),
 }) {
   if (!rows.length || rows.length > 3000) throw Error('수집 수량 이상 ' + rows.length)
@@ -189,7 +190,7 @@ export async function plan({
       let broken = !hit?.imageUrl
       if (!broken)
         try {
-          await read(hit.imageUrl)
+          await read(hit.imageUrl,true)
         } catch {
           broken = true
         }
@@ -235,7 +236,7 @@ export async function plan({
     game.kind,
     source,
     fingerprint,
-    changes.map(({ bytes, ...c }) => [c, bytes && createHash('sha256').update(bytes).digest('hex')]),
+    changes.map(({ bytes, ...c }) => [c, bytes && digest(bytes)]),
   ])
   return { changes, fingerprint, token, held, missing }
 }

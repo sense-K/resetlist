@@ -225,11 +225,11 @@ export async function discover(game, env = process.env) {
     }
   return [...new Set(result)].slice(0, 5)
 }
-export async function collect(game, existing, sources = [], preview = false) {
+export async function collect(game, existing, sources = [], preview = false, options = {}) {
   const slug = game.kind === 'support' ? 'umamusume-support' : game.slug
   if (!sources.length && supported.includes(slug)) {
     const adapter = adapters.includes(slug) ? await import('./games/' + slug + '.mjs') : null
-    const rows = await retry(() => (adapter ? adapter.fetchCharacters({ existing }) : extra[slug]()))
+    const rows = await retry(() => (adapter ? adapter.fetchCharacters({ existing, ...options }) : extra[slug]()))
     return { rows, source: slug }
   }
   if (!sources.length && !preview) throw Error('도감 미리보기가 필요해요')

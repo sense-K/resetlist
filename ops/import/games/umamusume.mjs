@@ -57,7 +57,7 @@ const stripTags = t => String(t ?? '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g
 const normEn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-+|-+$)/g, '') || null
 
-export async function fetchCharacters({ existing = [] } = {}) {
+export async function fetchCharacters({ existing = [],detail } = {}) {
   const url = await findDataJs()
   const js = await (await fetch(url, { headers: H })).text()
   const list = extractCharacters(js).filter(c => c?.name && c?.eng)
@@ -82,12 +82,19 @@ export async function fetchCharacters({ existing = [] } = {}) {
     const targets = named.filter(u => keysOf(u).some(k => wanted.has(k)))
     console.log(`  umapyoi 목록 ${idx.length}개 (이름 있음 ${named.length} / 번호만 ${unnamed.length}) · 이름 매칭 ${targets.length}명`)
 
-    const getDetail = async u => {
+    const fetchOne = async u => {
       const id = u.game_id ?? u.web_id ?? u.id
       if (id === undefined) return null
       try { return await (await fetch(`https://umapyoi.net/api/v1/character/${id}`, { headers: H })).json() }
       catch { return null }
     }
+    const getDetail = u => detail ? detail(u.game_id ?? u.web_id ?? u.id,async()=>{
+      const item=await fetchOne(u)
+      if(!item)return null
+      await sleep(120)
+      const {name_en,name,name_jp,name_ko,slug,thumb_img,sns_icon,sns_header,detail_img_pc}=item
+      return {name_en,name,name_jp,name_ko,slug,thumb_img,sns_icon,sns_header,detail_img_pc}
+    }) : fetchOne(u)
     const take = (t, d) => {
       const im = {
         thumb: d?.thumb_img ?? d?.sns_icon ?? null,
@@ -97,7 +104,7 @@ export async function fetchCharacters({ existing = [] } = {}) {
       for (const k of [...keysOf(t), ...keysOf(d)]) imgByEn[k] = imgByEn[k] || im
       return true
     }
-    for (const t of targets) { take(t, await getDetail(t)); await sleep(120) }
+    for (const t of targets) { take(t, await getDetail(t)); if(!detail)await sleep(120) }
 
     const stillWanted = () => [...wanted].filter(k => !imgByEn[k])
     if (stillWanted().length && unnamed.length) {
@@ -106,7 +113,7 @@ export async function fetchCharacters({ existing = [] } = {}) {
         if (!stillWanted().length) break
         const d = await getDetail(u)
         if (d && keysOf(d).some(k => wanted.has(k)) && take(u, d)) found++
-        await sleep(120)
+        if(!detail)await sleep(120)
       }
       console.log(`  번호만 있는 항목 ${unnamed.length}개 상세 조회 → ${found}명 추가 매칭`)
     }

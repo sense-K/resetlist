@@ -50,7 +50,7 @@ async function fetchCard(slug) {
   return null
 }
 
-export async function fetchCharacters({ existing = [] } = {}) {
+export async function fetchCharacters({ existing = [],detail } = {}) {
   const r = await fetch('https://umapyoi.net/api/v1/support', { headers: H })
   if (!r.ok) throw new Error(`umapyoi 목록 ${r.status}`)
   const list = await r.json()
@@ -67,10 +67,14 @@ export async function fetchCharacters({ existing = [] } = {}) {
   let fail = 0
   for (const [i, s] of todo.entries()) {
     const derived = RARITY[Math.floor(s.id / 10000)]
-    const c = await fetchCard(s.gametora)
-    if (!c) { fail++; await sleep(150); continue }
+    const c = detail ? await detail(s.gametora,async()=>{
+      const card = await fetchCard(s.gametora)
+      await sleep(180)
+      return card
+    }):await fetchCard(s.gametora)
+    if (!c) { fail++; if(!detail)await sleep(150); continue }
     const rarity = c.rarity || derived
-    if (!rarity) { fail++; await sleep(150); continue }
+    if (!rarity) { fail++; if(!detail)await sleep(150); continue }
 
     const charSlug = String(s.gametora).replace(/^\d+-/, '')
     const charKo = c.charKo
@@ -82,7 +86,7 @@ export async function fetchCharacters({ existing = [] } = {}) {
     // (예: "Efforia [トレセン学園]"). 한국 출시 뒤 한국어 이름이 붙으면 그때 받는다.
     if (/[぀-ヿ]/.test(nameKo)) {
       console.log(`    ⏸ 한국 미출시(일본어 이름) 건너뜀: ${nameKo}`)
-      await sleep(150); continue
+      if(!detail)await sleep(150); continue
     }
 
     rows.push({
@@ -95,7 +99,7 @@ export async function fetchCharacters({ existing = [] } = {}) {
       metadata: { kind: 'support', supportId: s.id, gametora: s.gametora, charSlug },
     })
     if (i && i % 50 === 0) console.log(`    ...${i}/${todo.length}`)
-    await sleep(180)
+    if(!detail)await sleep(180)
   }
   if (todo.length && fail > todo.length * 0.3) {
     throw new Error(`GameTora 조회 실패 ${fail}/${todo.length} — 페이지 구조 변경 의심`)
