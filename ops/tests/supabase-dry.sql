@@ -24,11 +24,20 @@ select set_config('request.jwt.claim.sub',:'buyer',true);
 select 1/(public.rl_legacy_contact(:'legacy') is not distinct from 'test-only')::int;
 select public.rl_open(:'listing') as room \gset
 select public.rl_act(:'room','offer',0,'19000',gen_random_uuid());
+select 1/public.rl_photo_allowed(:'room'||'/'||:'buyer'||'/fixture.jpg',true)::int;
+select 1/(exists(select from public.rl_pulse where room=:'room' and owner_id=:'buyer') and not exists(select from public.rl_pulse where owner_id<>auth.uid()::text))::int;
+insert into storage.objects(bucket_id,name) values('rl-images',:'room'||'/'||:'buyer'||'/fixture.jpg');
+select public.rl_act(:'room','photo',1,:'room'||'/'||:'buyer'||'/fixture.jpg',gen_random_uuid());
 select set_config('request.jwt.claim.sub',:'peer',true);
 select 1/(public.rl_legacy_contact(:'legacy') is null and not exists(select from public.rl_log(:'room')) and not public.rl_photo_allowed(:'room'||'/foo',false))::int;
+select 1/(not exists(select from storage.objects where bucket_id='rl-images' and name=:'room'||'/'||:'buyer'||'/fixture.jpg')
+ and not exists(select from public.rl_pulse where room=:'room'))::int;
 select public.rl_open(:'listing') as room2 \gset
 select public.rl_act(:'room2','offer',0,'18000',gen_random_uuid());
 select set_config('request.jwt.claim.sub',:'seller',true);
+select 1/(exists(select from storage.objects where bucket_id='rl-images' and name=:'room'||'/'||:'buyer'||'/fixture.jpg')
+ and exists(select from public.rl_pulse where room=:'room' and unread=2))::int;
+\echo ::notice::Private image metadata and Realtime RLS passed
 select public.rl_act(:'room','accept',1,'테스트 123456 이름',gen_random_uuid());
 select 1/(stock=0 and "chatLocked")::int from public."Listing" where id=:'listing';
 \echo ::notice::Reservation and private access checks passed
