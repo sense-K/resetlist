@@ -10,7 +10,7 @@ insert into live_check(path,needle)
 select '/game/'||g.slug||'/characters/'||c.slug||'/','data-market-character'
 from public."Character" c join public."Game" g on c."gameId"=g.id
 where g.slug in ('genshin','nikke') and c.kind='character' and c."isActive" and c.slug~'^[a-z0-9-]+$' order by g.slug,c.slug limit 1;
-update live_check set id=net.http_get(url:='https://resetlist.kr'||path,params:=jsonb_build_object('release','5c67ff1'),timeout_milliseconds:=12000)
+update live_check set id=net.http_get(url:='https://resetlist.kr'||path,params:=jsonb_build_object('release','b1cf8d8'),timeout_milliseconds:=12000)
 where path<>'/ads.txt';
 update live_check set id=net.http_get(url:='https://resetlist.kr/ads.txt',timeout_milliseconds:=12000)
 where path='/ads.txt';
