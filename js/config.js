@@ -426,6 +426,26 @@ async function loadAndRenderGameUI(activeSlug) {
   const { data: games } = await db.from('Game').select('id, nameKo, slug, emoji, imageUrl, artImageUrl').eq('isActive', true).order('sortOrder', { nullsFirst: false }).order('nameKo')
   if (!games) return
 
+  // 홈과 메뉴는 같은 게임 목록을 사용한다. 등록된 앱 아이콘을 먼저 쓴다.
+  for (const tile of document.querySelectorAll('.guild-tiles a')) {
+    const game = games.find(g => gameSlugToPath(g.slug) === tile.pathname)
+    if (!game) continue
+    const slot = tile.querySelector('i')
+    const sources = [...new Set([game.imageUrl, game.artImageUrl].filter(Boolean))]
+    const image = new Image()
+    image.alt = ''
+    function tryNext() {
+      if (!sources.length) {
+        slot.textContent = game.emoji || '✦'
+        return
+      }
+      image.src = sources.shift()
+      slot.replaceChildren(image)
+    }
+    image.onerror = tryNext
+    tryNext()
+  }
+
   // 게임 페이지 타이틀 업데이트 (이모지 → 앱아이콘)
   const titleEl = document.getElementById('game-page-title')
   if (titleEl && activeSlug) {

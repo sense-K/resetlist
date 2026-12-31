@@ -56,6 +56,7 @@ export async function onRequest({ params, env, request }) {
     .trade-btn-primary { background: #6c47ff; color: #fff; }
     .trade-btn-secondary { background: #f1f5f9; color: #1e293b; border: 1.5px solid var(--border, #e5e7eb); }
   </style>
+<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
   <div id="navbar-container"></div>
@@ -66,7 +67,7 @@ export async function onRequest({ params, env, request }) {
       <div class="game-hub-hero-content">
         ${iconHtml}
         <div>
-          <div class="game-hub-title">${displayName}</div>
+          <h1 class="game-hub-title">${displayName}</h1>
           <div class="game-hub-sub">공략 도구 준비 중</div>
         </div>
       </div>
@@ -81,8 +82,8 @@ export async function onRequest({ params, env, request }) {
 
     <div class="section-label">거래소</div>
     <div class="trade-section">
-      <a href="/trade/${slug}/" class="trade-btn trade-btn-primary">${emoji} 거래소 바로가기 →</a>
-      <a href="/trade/price/${slug}/" class="trade-btn trade-btn-secondary">📊 계정 시세 확인</a>
+      <a href="/trade/${slug}/" class="trade-btn trade-btn-primary"><i class="guild-icon" aria-hidden="true"></i>거래소 바로가기</a>
+      <a href="/trade/price/${slug}/" class="trade-btn trade-btn-secondary"><i class="guild-icon cards" aria-hidden="true"></i>계정 시세 확인</a>
     </div>
   </main>
   <div id="footer-container"></div>

@@ -1,6 +1,12 @@
 /* 리세리스트 · 공통 색상과 글꼴 */
 @font-face {
   font-family:Guild;
+  src:url(/fonts/guild-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF;
+  font-display:swap;
+}
+@font-face {
+  font-family:Guild;
   src:url(/fonts/guild.woff2) format("woff2");
   font-display:swap;
 }

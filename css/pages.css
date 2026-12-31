@@ -1,0 +1,215 @@
+/* Shared interior pages. Loaded after each page's layout and component rules. */
+body {
+  --panel:linear-gradient(115deg,#fff 36%,#f1f6ff);
+  --ribbon:linear-gradient(90deg,#f7fbff 2%,#f1f7fff5 41%,#f0f6ff00 79%),var(--sky) 70% 28%/cover;
+  --line:#d8e5ff;
+  --e7-my:var(--primary);
+  --e7-text:var(--ink);
+  background-color:var(--bg);
+}
+body:not(:has(.auth-wrap,#room)) {
+  background-image:radial-gradient(ellipse at 80% 0,#deebff,transparent 65%),linear-gradient(165deg,#eaf5ff,transparent 60%);
+  background-size:100% 460px;
+  background-repeat:no-repeat;
+}
+:focus-visible { outline:3px solid #506bff; outline-offset:3px; }
+:is(.game-hub-title,.hub-tool-card-title,.section-label,.gc-h2,.price-section-title,.section-title,.detail-section-title,.shop-section-title,.review-title,.uid-search-title,.mh-title,.draft-title,.ea-h1,.admin-logo,#listTitle,#empty strong,.content-title,.sell-heading h1,.bulk-heading h1,.trade-page-title) {
+  font-family:var(--display); font-weight:400; letter-spacing:-.035em; line-height:1.32; word-break:keep-all; overflow-wrap:anywhere;
+}
+:is(.section-label,.gc-h2,.price-section-title,.section-title,.shop-section-title,.detail-section-title)::before {
+  content:""; display:inline-block; width:.22em; height:.86em; margin:0 .47em 0 .15em;
+  background:var(--blue-fill); transform:skew(-24deg); vertical-align:-.02em;
+}
+:is(.section-label,.gc-h2,.price-section-title,.section-title,.shop-wrap .shop-section-title,.detail-wrap .detail-section-title) {
+  color:var(--ink); font-size:clamp(17px,2vw,23px); border:0; padding-bottom:0; margin-bottom:14px;
+}
+
+/* Game hubs */
+.game-hub-wrap { max-width:1160px; }
+.game-hub-wrap .game-hub-hero {
+  display:flex; align-items:center; min-height:clamp(190px,25vw,300px);
+  background:var(--sky) 70% 30%/cover; border-radius:26px; border:1px solid white;
+}
+.game-hub-hero-bg { inset:0; background-position:65% 30%; }
+.game-hub-hero .game-hub-hero-overlay {
+  background:linear-gradient(90deg,#f6fbff 0%,#f2f7ffed 29%,transparent 78%),linear-gradient(0deg,#e0edff88,transparent 36%);
+}
+.game-hub-hero-content { width:64%; padding:4%; }
+.game-hub-hero .game-hub-title {
+  color:var(--ink)!important; font-size:clamp(24px,3.3vw,44px); text-shadow:0 1px 8px white; text-wrap:balance;
+}
+.game-hub-title::after { content:'✦'; color:#ffbd29; font-size:.6em; margin-left:.2em; vertical-align:middle; }
+.game-hub-hero .game-hub-sub {
+  display:inline-block; color:#2146cf!important; font-size:13px; background:#e1eeff;
+  padding:6px 11px; border-radius:20px; margin-top:10px; font-weight:700;
+}
+.game-hub-app-icon { border:3px solid white; box-shadow:0 5px 20px #27489733; }
+.game-hub-wrap .tools-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); margin-bottom:30px; }
+.game-hub-wrap .hub-tool-card,.game-hub-wrap .coming-soon-box {
+  background:var(--panel); padding:21px; border-radius:20px; border:1px solid var(--line); box-shadow:var(--shadow-card);
+}
+.game-hub-wrap .hub-tool-card { gap:7px; }
+.hub-tool-card .guild-icon { width:55px; }
+.hub-tool-card .hub-tool-card-badge { background:#e6efff; color:#2548e7; font-size:12px; padding:6px 10px; }
+.hub-tool-card .hub-tool-card-title { color:var(--ink); font-size:20px; }
+.hub-tool-card .hub-tool-card-desc { color:#536484; font-size:14px; word-break:keep-all; }
+.game-hub-wrap .trade-section { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.game-hub-wrap .trade-btn {
+  display:flex; align-items:center; justify-content:center; background:white; border:1px solid #cedfff;
+  color:var(--ink); padding:12px; border-radius:18px; font:400 clamp(15px,2vw,20px)/1.3 var(--display); box-shadow:var(--shadow-card);
+}
+.game-hub-wrap .trade-btn-primary { background:var(--blue-fill); color:white; }
+.trade-section .guild-icon { width:52px; mix-blend-mode:normal; }
+.game-hub-wrap .seo-intro,.price-page-wrapper .seo-intro,.seo-intro {
+  padding:18px; border:1px solid var(--line); line-height:1.8; background:#ffffffbf;
+  color:#536484; border-radius:16px; font-size:14px; margin:24px 0; word-break:keep-all;
+}
+
+/* Field guides, utilities and account pages */
+:is(.g-header,.game-index-header,.price-index-header,.price-header,.gr-header,.uid-search-section,.ea-h1,.draft-title,.legal-header,.contact-header,.content-header,.user-card,.redirect-wrap,
+  .h-wrap>div:has(>h1),.af-wrap>div:has(>h1),.s-wrap>div:has(>h1),.n-wrap>div:has(>h1),main:has(>#cases)>h1) {
+  background:var(--ribbon); border:1px solid var(--line); box-shadow:var(--shadow-card);
+  border-radius:22px; text-align:left; padding:clamp(24px,4vw,54px) 39% clamp(24px,4vw,54px) clamp(16px,3vw,36px);
+  margin-bottom:22px; word-break:keep-all; overflow-wrap:anywhere;
+}
+:is(.game-index-header,.g-header,.price-header-text,.price-index-header,.gr-header,.legal-header,.contact-header,.s-wrap,.n-wrap,.h-wrap,.af-wrap) h1,
+.uid-search-title,.ea-h1,.draft-title,main:has(>#cases)>h1 {
+  font:400 clamp(21px,2.6vw,34px)/1.25 var(--display)!important; letter-spacing:-.04em; color:var(--ink)!important; text-wrap:balance;
+}
+:is(.g-header,.game-index-header,.price-index-header,.contact-header,.legal-header,.gr-header) p,.uid-search-sub,.price-header-meta {
+  color:#435980; line-height:1.6; font-size:14px; margin-top:6px;
+}
+:is(.s-wrap,.n-wrap)>div:has(>h1) { flex-direction:column; align-items:flex-start!important; }
+.game-index-card,.g-card,.n-card,.s-card,.h-card,.af-card,.mh-card,.hd-banner,.hero-card,.gc-hero-img {
+  border-radius:16px; box-shadow:var(--shadow-card);
+}
+.game-index-card-overlay { background:linear-gradient(0deg,#081d56ed,transparent 85%); }
+:is(.g-card,.n-card,.s-card,.h-card,.game-index-card,.hub-tool-card,.price-index-card):hover {
+  box-shadow:0 8px 24px #214dc126; border-color:#91adff; transform:translateY(-3px);
+}
+:is(.g-filter,.s-filter,.n-filter,.h-filter,.af-filter,.gr-panel,.ea-card,.uid-player-card,.e7-settings,.e7-ban-row,.e7-filter,.e7-grid-wrap,.mh-topbar,
+  .gc-hero,.trade-widget,.gc-info-table,.price-stat-card,.price-index-card,.price-table-wrap,.price-recent-card,
+  .contact-card,.admin-card,.review-item,.legal-lead,.legal-callout,.legal-note,.listing-summary,#cases article,.shop-action-item,.account-row,.settings-section) {
+  background-color:white; border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow-card);
+}
+.gc-hero,.trade-widget,.mh-topbar,.legal-lead { padding:clamp(14px,2.7vw,28px); background:var(--panel); }
+.gc-hero .gc-char-name,.hd-name,.user-nickname { font-family:var(--display); font-weight:400; color:var(--ink); overflow-wrap:anywhere; }
+.gc-hero-img { border:3px solid white; }
+.gc-breadcrumb,.g-breadcrumb,.ea-breadcrumb,.price-breadcrumb { display:flex; flex-wrap:wrap; gap:6px; font-size:13px; }
+:is(.gc-breadcrumb,.g-breadcrumb,.ea-breadcrumb,.price-breadcrumb,.legal-footer-links) a { color:#2849ce; }
+:is(.g-search,.s-search,.n-search,.h-search,.af-search,.uid-input,.form-input,.form-select,.form-textarea,.admin-card input,.admin-card select) {
+  background-color:#f8faff; border:1px solid #cfddf8; border-radius:12px; color:var(--ink); min-width:0;
+}
+:is(.g-filter-label,.s-filter-label,.g-count,.h-count,.s-count,.n-count,.price-stat-label) { color:#526587; }
+:is(.g-chip,.s-chip,.h-chip,.af-btn,.n-chip,.filter-chip,.char-filter-btn,.price-index-card-badge) { border-radius:12px; }
+:is(.uid-btn,.gr-search-btn,.btn-black,.char-filter-btn,.e7-btn-register,.price-cta-banner,.g-chip.active,.s-chip.active,.af-btn.active,#cases button) {
+  background:var(--blue-fill); border-color:transparent; color:white; border-radius:12px;
+}
+.uid-search-row { margin-left:0; }
+.uid-btn { flex-shrink:0; }
+.price-index-header { max-width:812px; margin:32px auto 22px; }
+.price-index-header .price-seller-note { font-size:13px; }
+.price-stat-card.highlight { background:#eaf1ff; border-color:#91b1ff; }
+.price-stat-card.highlight .price-stat-value,.price-index-card-range,.price-cta-btn { color:#2547e7; }
+.price-cta-text p { color:#edf2ff; }
+.price-table-wrap,.legal-table,.admin-card { overflow-x:auto; }
+
+/* Marketplace, chat and membership */
+.content-header { align-items:flex-start; flex-direction:column; gap:14px; }
+.content-header .content-title { font-size:clamp(20px,2.4vw,30px); }
+.content-header .btn { white-space:nowrap; }
+.content-header img { vertical-align:middle; }
+.char-filter-bar { background:var(--panel); }
+.sidebar-game-item.active,.sidebar-section .sidebar-game-item:hover { background:#e8efff; color:#2547d6; }
+.detail-banner { background:var(--sky) 70% 32%/cover; }
+.detail-price-block,.review-card .listing-summary,.legal-callout,.legal-note { background:#edf4ff; padding:16px; border-radius:16px; }
+.shop-wrap .shop-hero .shop-name,.detail-game-name,.auth-logo,.review-card .review-title { font-family:var(--display); font-weight:400; }
+.auth-wrap .auth-tab,.review-card .review-title,.shop-hero .shop-name { font-size:20px; }
+.auth-card .btn-google,.auth-card .btn,.review-card .btn,.contact-card .btn { border-radius:14px; min-height:46px; }
+#listTitle { font-size:20px; }
+#empty { background:linear-gradient(150deg,#f6fbffeb,#ffffffde),var(--sky) 70% center/cover; }
+#empty strong { font-size:22px; color:var(--ink); }
+#filters button.selected { color:white; background:var(--blue-fill); }
+#cases button { padding:12px 18px; border:0; }
+.legal-wrap h2 { color:#1e3793; letter-spacing:-.04em; }
+.redirect-wrap { min-height:160px; margin:44px auto; padding:55px 24px; }
+.review-card .review-subtitle,.review-item,.user-card { overflow-wrap:anywhere; }
+.user-card { flex-wrap:wrap; }
+.admin-sidebar { background:linear-gradient(175deg,#182f73,#101c42); overflow-y:auto; }
+.admin-logo { border-color:#ffffff22; font-size:22px; }
+.admin-logo small,.admin-nav-label { color:#b7cbff; }
+.admin-nav-item { color:#eff5ff; }
+.admin-nav-item.active,.admin-nav-item:hover { background:var(--blue-fill); }
+.admin-main { min-width:0; }
+.admin-card-title { color:var(--ink); }
+.admin-table th { background:#eff5ff; color:#34538d; }
+.admin-card .inline-form { flex-wrap:wrap; }
+@media(max-width:800px) {
+  .admin-layout { display:block; }
+  .admin-sidebar { position:static; width:100%; padding:16px 12px 10px; }
+  .admin-logo { padding:0 6px 10px; }
+  .admin-logo small { display:inline; margin-left:8px; }
+  .admin-nav { display:flex; flex-wrap:wrap; padding:8px 0 0; gap:4px; }
+  .admin-nav-label { display:none; }
+  .admin-nav-item { width:auto; padding:10px; border-radius:12px; font-size:13px; }
+  .admin-main { margin:0; padding:24px 12px; }
+  .admin-card { padding:14px; }
+  .price-index-header { margin:20px 16px; }
+  .game-hub-hero-content { flex-direction:column; align-items:flex-start; gap:10px; padding:20px; width:68%; }
+  .game-hub-app-icon { width:54px; height:54px; border-radius:15px; }
+  .game-hub-hero .game-hub-hero-overlay { background:linear-gradient(90deg,#f3f8fffa,#f3f8ffe0 42%,transparent 90%); }
+  .game-hub-wrap .game-hub-hero { margin-bottom:22px; }
+  .game-hub-wrap .trade-btn { flex-direction:column; gap:4px; padding:10px 2px; }
+  .game-hub-wrap .hub-tool-card { padding:16px; }
+  .game-hub-wrap .tools-grid { margin-bottom:22px; }
+}
+@media(max-width:600px) {
+  body { --ribbon:linear-gradient(90deg,#f5f9ff 20%,#f5f9ffed 50%,transparent 83%),var(--sky) 69% 26%/cover; }
+  .game-hub-wrap .game-hub-hero { background-position:66% 28%; }
+  .price-index-header,.uid-search-section,.user-card { padding:18px; background:linear-gradient(90deg,#f8fbff,#f5f9ffb8),var(--sky) 70% top/cover; }
+  .uid-search-section .uid-search-row { max-width:100%; }
+  .price-header { flex-wrap:wrap; gap:8px; }
+  .price-header-img { width:44px; height:44px; }
+  .price-stat-value { font-size:clamp(13px,3.6vw,20px); overflow-wrap:anywhere; }
+  .price-stat-card { padding:14px 3px; }
+  .price-summary-grid { gap:6px; }
+  .legal-header,.contact-header,.content-header,.g-header { padding-right:35%; }
+  .legal-header h1 { font-size:19px!important; }
+  .g-header p,.contact-header p { font-size:13px; }
+  .gc-hero,.gc-hero>* { min-width:0; }
+  .gc-hero-img { max-height:360px; margin:auto; }
+  .mh-topbar { flex-wrap:wrap; }
+  .e7-wrap .draft-title { font-size:18px!important; padding-block:16px; }
+}
+
+/* Profiles and character-specific sales */
+.admin-table { min-width:620px; }
+.admin-table :is(button,th) { white-space:nowrap; }
+.profile-wrap .user-card { color:var(--ink); padding:22px; background:linear-gradient(90deg,#f8fbff,#f5f9ffb8),var(--sky) 70% 29%/cover; }
+.profile-wrap .user-avatar,.user-stat { background:white; border:1px solid var(--line); }
+.user-stats { gap:6px; }
+.user-stat { min-width:0; padding:8px; }
+.user-stat-label { color:#526282; }
+.user-stat-value { color:#2749da; }
+.review-list .review-item { padding:16px; margin-top:12px; }
+.gc-wrap .trade-widget { background:var(--blue-fill); color:white; margin:28px 0; }
+.gc-wrap .trade-widget h2,.guild-missing h1 { font-family:var(--display); font-weight:400!important; line-height:1.3; }
+.trade-widget .guild-icon { width:62px; mix-blend-mode:normal; }
+.trade-widget a,.guild-missing a { background:white!important; color:#2445dd!important; }
+.gc-wrap .trade-widget.vacant,.guild-missing { background:var(--panel); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow-card); }
+.trade-widget.vacant :is(h2,p) { color:var(--ink)!important; }
+.trade-widget.vacant a,.guild-missing a { background:var(--blue-fill)!important; color:white!important; }
+.guild-missing { max-width:560px; margin:64px auto; padding:36px 20px; text-align:center; }
+.guild-missing .guild-icon,.trade-widget.vacant .guild-icon { margin:0 auto 16px; }
+@media(max-width:480px) {
+  .profile-wrap .user-card { gap:10px; padding:16px 10px; }
+  .profile-wrap .user-avatar { width:44px; height:44px; font-size:20px; }
+  .profile-wrap .user-stat { padding:8px 5px; }
+}
+.hd-section,.mh-panel,.mh-filter { border-radius:18px; box-shadow:var(--shadow-card); }
+.hd-section h2,.mh-panel-title { font:400 18px/1.4 var(--display); color:var(--ink); }
+.hd-section h2::before,.mh-panel-title::before { content:'✦'; color:var(--primary); margin-right:6px; }
+.mh-topbar { background:linear-gradient(90deg,#fff,#edf5ff); }
+.profile-wrap .user-info { min-width:0; }
+.profile-wrap .user-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:320px; }
+.profile-wrap .user-stat-label { text-align:center; }

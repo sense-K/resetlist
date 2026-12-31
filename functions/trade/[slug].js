@@ -40,6 +40,7 @@ export async function onRequest({ params, env, request }) {
   <meta name="twitter:title" content="${title}">
   <meta name="twitter:description" content="${desc}">
   <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
 <div id="navbar"></div>

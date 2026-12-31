@@ -32,11 +32,12 @@ function errorPage(status, heading, msg) {
   <meta name="google-adsense-account" content="ca-pub-2411291444354261">
   <title>${esc(heading)} | 리세리스트</title>
   <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
 <div id="navbar-container"></div>
-<div style="max-width:560px;margin:80px auto;padding:20px;text-align:center;">
-  <div style="font-size:48px;margin-bottom:16px;">😔</div>
+<div class="guild-missing">
+  <i class="guild-icon cards" aria-hidden="true"></i>
   <h1 style="font-size:20px;font-weight:800;color:#1e293b;margin-bottom:8px;">${esc(heading)}</h1>
   <p style="color:#64748b;font-size:14px;margin-bottom:24px;">${esc(msg)}</p>
   <a href="/trade/" style="display:inline-block;padding:12px 24px;background:#6c47ff;color:#fff;border-radius:12px;text-decoration:none;font-weight:700;">← 거래소로 이동</a>
@@ -470,6 +471,7 @@ export async function onRequest({ params }) {
     }
     .shop-mgr-toast.show { opacity: 1; }
   </style>
+<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
 <div id="navbar-container"></div>

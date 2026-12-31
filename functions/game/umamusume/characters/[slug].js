@@ -23,10 +23,11 @@ function respond404(msg) {
   return new Response(`<!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
   <meta name="google-adsense-account" content="ca-pub-2411291444354261">
-<title>캐릭터를 찾을 수 없어요 | 리세리스트</title><link rel="stylesheet" href="/css/style.css"></head>
+<title>캐릭터를 찾을 수 없어요 | 리세리스트</title><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/pages.css">
+</head>
 <body><div id="navbar-container"></div>
-<div style="max-width:560px;margin:80px auto;padding:20px;text-align:center;">
-  <div style="font-size:48px;margin-bottom:16px;">😔</div>
+<div class="guild-missing">
+  <i class="guild-icon cards" aria-hidden="true"></i>
   <h1 style="font-size:20px;font-weight:800;color:#1e293b;margin-bottom:8px;">캐릭터를 찾을 수 없어요</h1>
   <p style="color:#64748b;font-size:14px;margin-bottom:24px;">${esc(msg)}</p>
   <a href="/game/umamusume/characters/" style="display:inline-block;padding:12px 24px;background:${ACCENT};color:#fff;border-radius:12px;text-decoration:none;font-weight:700;">← 우마무스메 캐릭터 도감</a>
@@ -174,6 +175,7 @@ export async function onRequest({ params }) {
     .tw-stats { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:4px; }
     @media(max-width:600px){ .tw-stats { grid-template-columns:1fr; } }
   </style>
+<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
 <div id="navbar-container"></div>
@@ -201,9 +203,9 @@ export async function onRequest({ params }) {
   </section>
 
   ${tradeStats.active_count > 0 ? `
-  <section style="margin:32px 0;padding:28px;background:linear-gradient(135deg,#1e293b,#334155);color:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+  <section class="trade-widget">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-      <span style="font-size:28px;">💰</span>
+      <i class="guild-icon" aria-hidden="true"></i>
       <h2 style="margin:0;font-size:22px;font-weight:700;">${esc(c.nameKo)} 보유 계정 거래</h2>
     </div>
     <div class="tw-stats">
@@ -221,7 +223,7 @@ export async function onRequest({ params }) {
     </a>
     <p style="margin:12px 0 0;font-size:12px;opacity:0.6;text-align:center;">※ 가격은 ${esc(c.nameKo)}을(를) 보유한 전체 계정 기준입니다</p>
   </section>` : `
-  <section style="margin:32px 0;padding:28px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:16px;border:1px dashed ${accent};">
+  <section class="trade-widget vacant">
     <div style="text-align:center;">
       <div style="font-size:40px;margin-bottom:12px;">🐴</div>
       <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#312e81;">${esc(c.nameKo)} 보유 계정을 판매해보세요</h2>
