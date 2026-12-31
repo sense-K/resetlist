@@ -54,14 +54,14 @@ function deal(r){
  case 'offer':
   tip=buyer?'판매자가 제안을 검토 중이에요. 수락 전에는 송금하지 마세요.':'수락하면 재고 1개를 예약해요. 입금 정보는 이 구매자에게만 공개돼요.'
   if(!r.stock)tip='남은 재고가 없어요. 이 제안으로 송금하지 마세요.'
-  if(!buyer&&r.stock)add('accept','제안 수락',true)
+  if(!buyer&&r.stock&&!r.blocked)add('accept','제안 수락',true)
   add('cancel',buyer?'제안 철회':'거절');break
  case 'reserved':
   tip=buyer?'계좌를 열기 전까지 취소할 수 있어요. 리세리스트는 대금을 보관하지 않아요.':'구매자가 계좌를 확인하기 전까지 재고를 확보해요.'
   if(buyer)add('reveal','입금 정보 확인',true)
   add('cancel','예약 취소');break
  case 'waiting':
-  tip=buyer?'송금 전 예금주와 금액을 확인하세요. 직접 이체 후 아래 버튼을 누르세요.':'구매자의 송금 신고를 기다리고 있어요. 계정은 실제 입금 내역 확인 후 전달하세요.'
+  tip=buyer?'송금 전 예금주와 금액을 확인하세요. 직접 이체 후 송금했어요를 누르세요. 입금·환불은 보장되지 않아요.':'구매자의 송금 신고를 기다리고 있어요. 계정은 실제 입금 내역 확인 후 전달하세요.'
   if(buyer)add('sent','송금했어요',true)
   add('hold','취소 요청');break
  case 'sent':
@@ -88,6 +88,7 @@ function deal(r){
     tip='환불 송금 알림 · 구매자는 실제 환불 내역을 확인하세요.'
     if(buyer)add('refunded','환불 수령 확인',true)
   }
+  if(r.resume_by===me)tip+=' 상대방의 재개 동의를 기다려요.'
   if(!r.returned&&r.resume_by!==me)add('resume',r.resume_by?'재개 동의':'거래 재개 요청')
   break
  case 'done':
@@ -96,7 +97,7 @@ function deal(r){
   break
  case 'cancelled': tip='취소 절차가 완료됐어요.';break
  }
- const bank=r.stage==='waiting'&&buyer?'<div class="bank">'+esc(r.bank)+'</div>':''
+ const bank=r.stage==='waiting'&&buyer?'<div class="bank">'+esc(r.bank||'입금 정보를 다시 불러오세요.')+'</div>':''
  const deadline=r.until_at&&r.stage!=='hold'?'<small>'+(r.stage==='waiting'?'입금 예정 · 자동 취소 없음':'만료 예정')+' '+clock(r.until_at)+'</small>':''
  return `<div class="pair"><a class="ellipsis" href="/listing/?id=${encodeURIComponent(r.listing)}">${esc(r.title)} ↗</a><span class="tag">${stages[r.stage]}</span></div>
  <div class="pair"><strong>${money(amount)}</strong>${!buyer&&r.slot?'<small>재고 #'+r.slot+'</small>':''}${deadline}</div>
@@ -145,9 +146,12 @@ $('dialogForm').onsubmit=async e=>{
  if(popupAction.action==='prefs')return savePreferences()
  const v=[...$('fields').querySelectorAll('input')].map(i=>i.value.trim()).join(' ')
  const p=popupAction
+ if(p.action==='accept'&&[...$('fields').querySelectorAll('input')].some(i=>!i.value.trim()))return
+ $('fields').replaceChildren()
  $('popup').close()
  await act(p,v)
 }
+$('popup').onclose=()=>{if(!$('popup').open)$('fields').replaceChildren()}
 $('dismiss').onclick=()=>$('popup').close()
 $('deal').onclick=e=>{if(e.target.dataset.action)ask(e.target.dataset.action)}
 $('report').onclick=()=>ask('report')
@@ -199,18 +203,28 @@ async function paint(r,older=false){
  const earlier=$('earlier')
  if(earlier)earlier.onclick=async()=>{
    try{
-    const more=await rpc('log',{p_room:r.id,p_before:log[0].seq})
-    if(r.id!==active)return
+    earlier.disabled=true
+    const before=log[0].seq
+    const more=await rpc('log',{p_room:r.id,p_before:before})
+    if(r.id!==active||log[0]?.seq!==before)return
     if(!more.length){earlier.remove();return}
     log=more.reverse().concat(log);paint(r,true)
-   }catch(e){fail(e)}
+   }catch(e){earlier.disabled=false;fail(e)}
  }
  for(const img of stream.querySelectorAll('img[data-photo]')){
    db.storage.from('rl-images').createSignedUrl(img.dataset.photo,300).then(({data})=>{
      if(!data||!img.isConnected)return
      img.onload=()=>{if(bottom&&!older)stream.scrollTop=stream.scrollHeight}
      img.src=data.signedUrl
-     img.onclick=()=>window.open(img.src,'_blank','noopener,noreferrer')
+     img.onclick=async()=>{
+       const tab=window.open('about:blank','_blank')
+       if(tab)tab.opener=null
+       try{
+         const {data,error}=await db.storage.from('rl-images').createSignedUrl(img.dataset.photo,60)
+         if(error||!data||!tab)throw error||Error()
+         tab.location.replace(data.signedUrl)
+       }catch(e){tab?.close();fail(e)}
+     }
    })
  }
 }
@@ -220,7 +234,13 @@ async function sync(){
  syncing=true
  try{
    const prev=current()
-   rooms=await rpc('inbox')
+   const inbox=await rpc('inbox')
+   const selected=inbox.find(item=>item.id===active)
+   if(selected?.stage==='waiting'&&selected.buyer===me){
+     const [details]=await rpc('inbox',{p_room:selected.id})
+     if(details&&active===selected.id)Object.assign(selected,details)
+   }
+   rooms=inbox
    layout()
    const r=current()
    if(!r)return

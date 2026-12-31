@@ -1,11 +1,11 @@
 -- Transaction-only test in an isolated schema with fake data (see test-sql.mjs).
 create schema fixture;
-create table fixture."Listing"(id text primary key,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text);
+create table fixture."Listing"(id text primary key,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text,"autoCompletedAt" timestamptz);
 create table fixture."User"(id text primary key,nickname text,"tradeCount" int default 0);
 create table fixture."Game"(id text,"nameKo" text);
 create table fixture."Server"(id text,"gameId" text,"nameKo" text);
 create table fixture."Trade"(id text primary key,"listingId" text,"buyerId" text,"sellerId" text,type text,status text,"createdAt" timestamptz,"completedAt" timestamptz);
-create table fixture."Review"("listingId" text,"sellerId" text,rating int);
+create table fixture."Review"("reviewerId" text,"listingId" text,"sellerId" text,rating int);
 create table fixture."ListingCharacter"("listingId" text,"characterId" text,count int);
 create table fixture."ListingCurrency"("listingId" text,"currencyId" text,amount bigint);
 create table fixture.objects(name text,bucket_id text);
@@ -77,4 +77,76 @@ begin
  perform fixture.rl_publish(jsonb_build_array(post||jsonb_build_object('edit',ids[1],'price',5000)));
  assert (select price=5000 from fixture."Listing" where id=ids[1]);
 end $$;
+-- Expiry, message retries, storage isolation, mutual cancellation and post-delivery refund.
+do $$
+declare a uuid; b uuid; nonce uuid:=gen_random_uuid(); photo text; n bigint;
+begin
+ perform set_config('rltest.actor','x',true);
+ a:=fixture.rl_open('b');
+ assert fixture.rl_open('b')=a;
+ perform fixture.rl_act(a,'message',0,'retry',nonce);
+ perform fixture.rl_act(a,'message',0,'retry',nonce);
+ assert (select count(*)=1 from rltest.messages where room=a and body='retry');
+ photo:=a::text||'/x/image.jpg';
+ assert fixture.rl_photo_allowed(photo,true);
+ insert into fixture.objects values(photo,'rl-images');
+ perform fixture.act('x',a,'photo',photo);
+ perform fixture.act('x',a,'block');
+ perform fixture.reject('s',a,'message','blocked');
+ perform fixture.act('x',a,'unblock');
+ perform fixture.act('x',a,'offer','18000');
+ update rltest.rooms set until_at=now()-interval '1 minute' where id=a;
+ perform fixture.reject('s',a,'accept','은행 12345 이름');
+ perform rltest.nag();
+ assert (select stage='chat' from rltest.rooms where id=a);
+ perform fixture.act('x',a,'offer','18000');
+ perform fixture.act('s',a,'accept','은행 12345 이름');
+ assert fixture.rl_photo_allowed(photo,false) and not fixture.rl_photo_allowed(photo,true);
+ perform fixture.act('x',a,'reveal');
+ assert (select j->>'bank' from fixture.rl_inbox() j where j->>'id'=a::text) is null;
+ update rltest.rooms set until_at=now()-interval '1 minute',changed=now()-interval '25 hours' where id=a;
+ perform rltest.nag();
+ assert (select stage='waiting' and slot is not null and until_at is null from rltest.rooms where id=a);
+ assert exists(select from rltest.reports where room=a);
+ perform fixture.act('s',a,'hold'); perform fixture.act('s',a,'unpaid');
+ perform fixture.reject('s',a,'unpaid'); perform fixture.act('x',a,'unpaid');
+ assert (select stage='cancelled' and bank is null from rltest.rooms where id=a);
+ b:=fixture.rl_open('b');
+ perform fixture.act('x',b,'offer','18000'); perform fixture.act('s',b,'accept','은행 12345 이름');
+ perform fixture.act('x',b,'reveal'); perform fixture.act('x',b,'sent');
+ perform fixture.act('s',b,'deliver'); perform fixture.act('x',b,'hold');
+ perform fixture.reject('s',b,'refund'); perform fixture.act('s',b,'return');
+ perform fixture.act('s',b,'refund'); perform fixture.reject('s',b,'refunded');
+ perform fixture.act('x',b,'refunded');
+ assert (select stock=2 from fixture."Listing" where id='b');
+ perform set_config('rltest.actor','y',true);
+ assert not fixture.rl_photo_allowed(photo,false);
+ select latest into n from fixture.rl_pulse where owner_id='s' and room=b;
+ perform fixture.rl_read(b,n);
+ assert (select unread>0 from fixture.rl_pulse where owner_id='s' and room=b);
+ perform set_config('rltest.actor','s',true);
+ perform fixture.rl_read(b,n);
+ assert not exists(select from rltest.delivery where room=b and owner_id='s');
+end $$;
+grant usage on schema fixture to authenticated;
+grant select,insert,update,delete on fixture."Listing",fixture."ListingCharacter",fixture."ListingCurrency",fixture."Trade" to authenticated;
+grant select on fixture."Server" to authenticated;
+set local role authenticated;
+do $$
+declare ids text[]; post jsonb:=jsonb_build_object('game','game','server','server','price',41000,'request',gen_random_uuid());
+begin
+ perform set_config('rltest.actor','s',true);
+ ids:=fixture.rl_publish(jsonb_build_array(post));
+ begin
+   perform fixture.rl_publish(jsonb_build_array(post));
+   raise exception 'retry created duplicate';
+ exception when unique_violation then null; end;
+ perform fixture.rl_remove(ids[1]);
+ assert not exists(select from fixture."Listing" where id=ids[1]);
+ begin
+   update fixture."Listing" set status='active',stock=1 where id='a';
+   assert false,'resold';
+ exception when raise_exception then null; end;
+end $$;
+reset role;
 select 'ok' as flow, count(*) as events from rltest.messages;

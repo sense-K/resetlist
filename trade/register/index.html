@@ -1070,6 +1070,7 @@
     return urls
   }
 
+  const publishRequest=crypto.randomUUID()
   async function submitListing() {
     if(loadingEdit) return
     const price = Number(document.getElementById('price-input').value.replace(/,/g, ''))
@@ -1083,6 +1084,7 @@
     if (!Number.isSafeInteger(price) || price <= 0 || price > 999999999) { alert('판매가격을 입력해주세요'); return }
 
     const btn = document.getElementById('submit-btn')
+    if (btn.disabled) return
     btn.disabled = true; btn.textContent = '등록 중...'
 
     try {
@@ -1100,11 +1102,12 @@
       }
 
       const {data:ids,error}=await db.rpc('rl_publish',{p_posts:[{
-        edit:editListingId,game:selectedGameId,server:selectedServerId,uid:accountUid,
+        request:publishRequest,edit:editListingId,game:selectedGameId,server:selectedServerId,uid:accountUid,
         stock,price,images,description:desc,
         chars:Object.values(selectedChars).map(({char:c,count})=>({id:c.id,count})),
         currencies:Object.values(selectedCurrencies).map(({currency:c,amount})=>({id:c.id,amount}))
       }]})
+      if (error?.code==='23505' && error.message.includes('rl_publish_once')) throw Error('이미 등록된 요청이에요. 내 상점에서 확인하세요.')
       if (error?.code==='23505' && accountUid) throw Error('이미 등록한 UID예요. 내 상점에서 기존 글을 확인하세요.')
       if (error) throw error
       window.location.href='/listing/?id='+encodeURIComponent(ids[0])

@@ -811,7 +811,7 @@ export async function onRequest({ params }) {
     document.querySelectorAll('.shop-card').forEach(card => {
       const id = card.getAttribute('data-id')
       const status = card.getAttribute('data-status')
-      if (!id || mgrChatLocked.has(id)) return
+      if (!id || mgrChatLocked.has(id) || ['trading','seller_confirmed'].includes(status)) return
       if (status === 'sold') {
         // 자동 완료된 글에만 '판매중으로 전환' 을 카드에도 붙인다 (사람이 직접 완료한 글은 그대로)
         if (!mgrAutoCompleted[id]) return
@@ -1227,10 +1227,7 @@ export async function onRequest({ params }) {
 
   async function mgrDeleteListing(id) {
     if (!confirm('이 판매계정을 삭제할까요?')) return
-    await db.from('Trade').update({ status: 'cancelled' }).eq('listingId', id).not('status', 'eq', 'completed')
-    await db.from('ListingCharacter').delete().eq('listingId', id)
-    await db.from('Trade').delete().eq('listingId', id)
-    const { error } = await db.from('Listing').delete().eq('id', id)
+    const { error } = await db.rpc('rl_remove', { p_listing: id })
     if (error) { alert('삭제 중 오류가 발생했어요: ' + error.message); return }
     location.reload()
   }

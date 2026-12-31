@@ -36,12 +36,19 @@ alter publication supabase_realtime add table public.rl_pulse;
 create policy rl_retire_old_checkout on public."Trade" as restrictive for insert to authenticated,anon with check(false);
 create policy rl_final_locked on public."Trade" as restrictive for update to authenticated,anon using (status in ('active','seller_confirmed')) with check (status in ('active','seller_confirmed','cancelled','completed'));
 create policy rl_review_after_receipt on public."Review" as restrictive for insert to authenticated
- with check (exists(select 1 from public."Trade" t where t."buyerId"=auth.uid()::text and t."sellerId"="Review"."sellerId"
+ with check ("reviewerId"=auth.uid()::text and exists(select 1 from public."Trade" t where t."buyerId"=auth.uid()::text and t."sellerId"="Review"."sellerId"
  and t."listingId"="Review"."listingId" and t.status='completed') and rating between 1 and 5);
 
 alter table public."Listing" add column "chatCapacity" integer, add column "accountUid" text check ("accountUid" is null or ("accountUid" ~ '^[0-9]{6,12}$' and coalesce("chatCapacity",stock)=1)), add column "chatLocked" boolean not null default false;
 create unique index rl_seller_uid on public."Listing" ("userId","gameId","accountUid") where "accountUid" is not null;
 alter table public."Trade" add column "dealPrice" int;
+create policy rl_private_deal on public."Trade" as restrictive for select to anon,authenticated
+ using ("dealPrice" is null or auth.uid()::text in ("sellerId","buyerId"));
+create policy rl_keep_deals on public."Trade" as restrictive for delete to anon,authenticated
+ using ("dealPrice" is null);
+-- A browser keeps this random request id until registration succeeds, including retries after a lost response.
+alter table public."Listing" add column "publishRequest" uuid;
+create unique index rl_publish_once on public."Listing" ("userId","publishRequest") where "publishRequest" is not null;
 create policy rl_participant_edit on public."Listing" as restrictive for update to anon,authenticated
  using ("userId"=auth.uid()::text or (status in ('trading','seller_confirmed') and not "chatLocked" and exists(
   select from public."Trade" t where t."listingId"="Listing".id and t."buyerId"=auth.uid()::text and t."dealPrice" is null))) with check (true);
@@ -65,10 +72,14 @@ begin
      if new.id<>old.id or new."buyerId"<>old."buyerId" or new."sellerId"<>old."sellerId" or new."listingId"<>old."listingId"
        or new."dealPrice" is distinct from old."dealPrice" then raise exception '고정된 거래 정보입니다'; end if;
    elsif tg_op='INSERT' then
-     if new.status<>'active' or new.stock not between 1 and 99 or new."chatLocked" or new."chatCapacity" is not null then raise exception '재고와 상태를 확인해 주세요'; end if;
+     if new."userId" is distinct from auth.uid()::text or new.status is distinct from 'active' or new.stock is null or new.stock not between 1 and 99 or new."chatLocked" or new."chatCapacity" is not null then raise exception '재고와 상태를 확인해 주세요'; end if;
    elsif tg_op='DELETE' then
      if old."chatCapacity" is not null or old."chatLocked" or old.status in ('trading','seller_confirmed') then raise exception '거래 중에는 삭제할 수 없어요'; end if;
-   elsif new.id<>old.id or new."userId"<>old."userId" or new."chatLocked"<>old."chatLocked" or new."chatCapacity" is distinct from old."chatCapacity"
+   elsif new.status is null or new.stock is null or new."publishRequest" is distinct from old."publishRequest"
+       or new."accountUid" is distinct from old."accountUid" or new."autoCompletedAt" is distinct from old."autoCompletedAt"
+       or (old."userId" is distinct from auth.uid()::text and
+           (to_jsonb(new)-array['status','updatedAt']) is distinct from (to_jsonb(old)-array['status','updatedAt']))
+       or new.id<>old.id or new."userId"<>old."userId" or new."chatLocked"<>old."chatLocked" or new."chatCapacity" is distinct from old."chatCapacity"
        or (old."chatLocked" and (to_jsonb(new)-array['bumpedAt','updatedAt','viewCount','recentViewCount','isHot']) is distinct from (to_jsonb(old)-array['bumpedAt','updatedAt','viewCount','recentViewCount','isHot']))
        or (old.status in ('active','sold') and new.status<>old.status)
        or (new.stock<>old.stock and (old."chatCapacity" is not null or new.stock not between 1 and 99))
@@ -83,19 +94,33 @@ create trigger rl_guard_trade before update on public."Trade" for each row execu
 create function rl.guard_items() returns trigger language plpgsql security definer set search_path='' as $$
 declare k text;
 begin
+ if tg_op='UPDATE' and new."listingId" is distinct from old."listingId" then raise exception '다른 판매글로 옮길 수 없어요'; end if;
  if tg_op='DELETE' then k:=old."listingId"; else k:=new."listingId"; end if;
  perform 1 from public."Listing" where id=k for update;
- if auth.uid() is not null and exists(select 1 from public."Listing" where id=k and
-   ("chatLocked" or ("userId"<>auth.uid()::text and auth.email() is distinct from 'zzabhm@gmail.com'))) then
+ if exists(select 1 from public."Listing" where id=k and
+   ("chatLocked" or ("userId" is distinct from auth.uid()::text and auth.email() is distinct from 'zzabhm@gmail.com'))) then
    raise exception '거래 중이거나 권한이 없어요';
  end if;
  if tg_op='DELETE' then return old; end if;
  return new;
 end $$;
-create trigger rl_guard_char before insert or delete on public."ListingCharacter" for each row execute function rl.guard_items();
-create trigger rl_guard_currency before insert or delete on public."ListingCurrency" for each row execute function rl.guard_items();
+create trigger rl_guard_char before insert or update or delete on public."ListingCharacter" for each row execute function rl.guard_items();
+create trigger rl_guard_currency before insert or update or delete on public."ListingCurrency" for each row execute function rl.guard_items();
 
 -- Keep inventory, characters and currencies atomic even on a failed bulk import.
+create function public.rl_remove(p_listing text) returns void language plpgsql security invoker set search_path='' as $$
+begin
+ perform 1 from public."Listing" where id=p_listing and "userId"=auth.uid()::text and status='active'
+   and "chatCapacity" is null and not "chatLocked" for update;
+ if not found or exists(select from public."Trade" where "listingId"=p_listing) then
+   raise exception '거래 기록이 있는 판매글은 삭제할 수 없어요';
+ end if;
+ delete from public."ListingCharacter" where "listingId"=p_listing;
+ delete from public."ListingCurrency" where "listingId"=p_listing;
+ delete from public."Listing" where id=p_listing;
+ if not found then raise exception '판매글을 삭제할 수 없어요'; end if;
+end $$;
+
 create function public.rl_publish(p_posts jsonb) returns text[] language plpgsql security invoker set search_path='' as $$
 declare me text:=auth.uid()::text; post jsonb; k text; ids text[]:='{}'; kind text; qty int; cost int;
 begin
@@ -107,8 +132,8 @@ begin
    kind:=case when jsonb_array_length(post->'chars')=0 and jsonb_array_length(post->'currencies')>0 then 'currency' else 'reroll' end;
    if post->>'edit' is null then
      k:='c'||replace(gen_random_uuid()::text,'-','');
-     insert into public."Listing"(id,"userId","gameId","serverId",type,stock,price,description,images,"updatedAt","accountUid")
-     values(k,me,post->>'game',post->>'server',kind,qty,cost,post->>'description',coalesce(post->'images','[]'),now(),post->>'uid');
+     insert into public."Listing"(id,"userId","gameId","serverId",type,stock,price,description,images,"updatedAt","accountUid","publishRequest")
+     values(k,me,post->>'game',post->>'server',kind,qty,cost,post->>'description',coalesce(post->'images','[]'),now(),post->>'uid',(post->>'request')::uuid);
    else
      k:=post->>'edit';
      update public."Listing" set "gameId"=post->>'game',"serverId"=post->>'server',type=kind,stock=qty,
@@ -199,12 +224,12 @@ begin
    perform rl.emit(r,me,p_action,val,p_nonce); return;
  elsif p_rev is distinct from r.rev and not (p_action='sent' and b and prev='hold' and r.prior='waiting') then raise exception '상태가 변경됐어요. 다시 확인해 주세요';
  elsif p_action='offer' and b and prev='chat' and val ~ '^[1-9][0-9]{0,8}$' then
-   if l.id is null or l.status<>'active' or l.stock<1 then raise exception '남은 재고가 없어요'; end if;
+   if l.id is null or l."userId"<>r.seller or l.status<>'active' or l.stock<1 then raise exception '남은 재고가 없어요'; end if;
    r.offer_version:=l."updatedAt"; r.amount:=val::int; r.price:=l.price; r.stage:='offer'; r.until_at:=now()+interval '10 minutes';
    msg:='구매자가 '||r.amount||'원에 거래를 제안했어요';
  elsif p_action='accept' and s and prev='offer' and r.until_at>clock_timestamp() then
-   if l.id is null or l.status<>'active' or l.stock<1 or exists(select 1 from public."Trade" where "listingId"=k and status in ('active','seller_confirmed')) or l."updatedAt" is distinct from r.offer_version or l.price<>r.price or l."userId"<>me then raise exception '판매 정보가 변경됐거나 재고가 없어요'; end if;
-   if length(val) not between 5 and 90 or val !~ '^[가-힣a-zA-Z0-9 ()·*-]+$' or val !~ '[0-9]{3}' then raise exception '은행, 계좌번호, 예금주를 확인해 주세요'; end if;
+   if l.id is null or l."userId"<>r.seller or l.status<>'active' or l.stock<1 or exists(select 1 from public."Trade" where "listingId"=k and status in ('active','seller_confirmed')) or l."updatedAt" is distinct from r.offer_version or l.price<>r.price or l."userId"<>me then raise exception '판매 정보가 변경됐거나 재고가 없어요'; end if;
+   if length(val) not between 5 and 92 or val !~ '^[가-힣a-zA-Z0-9 ()·*-]+$' or val !~ '^[^0-9]+ [0-9][0-9 -]{3,28}[0-9] [^0-9]+$' then raise exception '은행, 계좌번호, 예금주를 확인해 주세요'; end if;
    select i into n from generate_series(1,coalesce(l."chatCapacity",l.stock)) i where not exists(select 1 from rl.rooms x where x.listing=k and x.slot=i) order by i limit 1;
    if n is null then raise exception '이미 거래 중이에요'; end if;
    r.slot:=n; r.stage:='reserved'; r.bank:=val; r.reserved_at:=now(); r.until_at:=now()+interval '10 minutes';
@@ -226,7 +251,7 @@ begin
    r.stage:='done'; r.bank:=null; r.trade_id:='d'||replace(r.id::text,'-','');
    perform 1 from public."User" where id=r.seller for update;
    if not exists(select 1 from public."Trade" where "buyerId"=me and "sellerId"=r.seller and status='completed') then
-     update public."User" set "tradeCount"="tradeCount"+1 where id=r.seller;
+     update public."User" set "tradeCount"=coalesce("tradeCount",0)+1 where id=r.seller;
    end if;
    insert into public."Trade"(id,"listingId","buyerId","sellerId",type,status,"createdAt","completedAt","dealPrice")
      values(r.trade_id,r.listing,me,r.seller,'normal','completed',r.reserved_at,now(),r.amount);
@@ -267,7 +292,7 @@ end $$;
 
 create function public.rl_inbox(p_room uuid default null) returns setof jsonb language sql security definer stable set search_path='' as $$
  select (to_jsonb(r)-'bank')||jsonb_build_object(
-   'bank',case when r.stage='waiting' and auth.uid()::text=r.buyer then r.bank end,
+   'bank',case when p_room=r.id and r.stage='waiting' and auth.uid()::text=r.buyer then r.bank end,
    'stock',case when l.status='active' then l.stock else 0 end, 'status',l.status,
    'nickname',u.nickname,'unread',coalesce(p.unread,0),'seen',coalesce(q.seen,0),'stamp',coalesce(p.stamp,r.opened),
    'preview',case when m.kind='photo' then '사진' else left(m.body,80) end,
@@ -331,13 +356,19 @@ create function public.rl_photo_allowed(p_name text,writing boolean) returns boo
  (split_part(p_name,'/',2)=auth.uid()::text and not exists(select from rl.blocks x
  where (x.owner_id,x.peer) in ((r.seller,r.buyer),(r.buyer,r.seller))))))
 $$;
+-- Other permissive bucket policies must never widen chat access.
+create policy rl_picture_guest on storage.objects as restrictive for all to anon
+ using (bucket_id<>'rl-images') with check (bucket_id<>'rl-images');
+create policy rl_picture_isolation on storage.objects as restrictive for all to authenticated
+ using (bucket_id<>'rl-images' or public.rl_photo_allowed(name,false))
+ with check (bucket_id<>'rl-images' or public.rl_photo_allowed(name,true));
 create policy rl_picture_write on storage.objects for insert to authenticated with check(bucket_id='rl-images' and public.rl_photo_allowed(name,true));
 create policy rl_picture_read on storage.objects for select to authenticated using(bucket_id='rl-images' and public.rl_photo_allowed(name,false));
 do $$
 declare fn regprocedure;
 begin
  for fn in select oid::regprocedure from pg_proc where pronamespace='public'::regnamespace and proname in
- ('rl_publish','rl_open','rl_act','rl_inbox','rl_log','rl_read','rl_cases','rl_legacy_contact','rl_photo_allowed') loop
+ ('rl_remove','rl_publish','rl_open','rl_act','rl_inbox','rl_log','rl_read','rl_cases','rl_legacy_contact','rl_photo_allowed') loop
    execute format('revoke all on function %s from public,anon',fn);
    execute format('grant execute on function %s to authenticated',fn);
  end loop;
