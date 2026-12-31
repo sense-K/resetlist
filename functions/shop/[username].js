@@ -33,6 +33,7 @@ function errorPage(status, heading, msg) {
   <title>${esc(heading)} | 리세리스트</title>
   <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/pages.css">
+<link rel="stylesheet" href="/css/seller.css">
 </head>
 <body>
 <div id="navbar-container"></div>
@@ -472,6 +473,7 @@ export async function onRequest({ params }) {
     .shop-mgr-toast.show { opacity: 1; }
   </style>
 <link rel="stylesheet" href="/css/pages.css">
+<link rel="stylesheet" href="/css/seller.css">
 </head>
 <body>
 <div id="navbar-container"></div>
@@ -502,6 +504,7 @@ export async function onRequest({ params }) {
   </section>
 
   <div class="shop-summary-strip" id="shop-summary-strip"></div>
+  <section id="seller-tools" class="seller-box" hidden></section>
 
   <section id="shop-action-section">
     <h2 class="shop-section-title">⚡ 지금 처리할 일</h2>
@@ -540,6 +543,7 @@ export async function onRequest({ params }) {
 
 <div id="footer-container"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/shop-sales.js"></script>
 <script src="/js/config.js"></script>
 <script>
   document.getElementById('navbar-container').innerHTML = renderNavbar()
@@ -636,7 +640,7 @@ export async function onRequest({ params }) {
     try {
       const { data: listings } = await db
         .from('Listing')
-        .select(\`id, price, status, createdAt, bumpedAt, autoCompletedAt, chatLocked,
+        .select(\`id, price, status, stock, createdAt, bumpedAt, autoCompletedAt, chatLocked, server:Server(nameKo),
           game:Game(nameKo, emoji, imageUrl, artImageUrl),
           characters:ListingCharacter(character:Character(nameKo))\`)
         .eq('userId', authUser.id)
@@ -728,6 +732,7 @@ export async function onRequest({ params }) {
     mgrRenderSummary(listings, myTrades)
     mgrRenderActionSection(sellActionTrades, myTrades.filter(t => t.status === 'seller_confirmed'), nickMap)
     mgrDecorateGrid()
+    mountSellerTools(listings).catch(console.error)
     mgrRenderPurchases(myTrades)
     document.getElementById('shop-settings-body').innerHTML = mgrRenderSettingsPanel(authUser, me)
   }
@@ -752,8 +757,8 @@ export async function onRequest({ params }) {
     const section = document.getElementById('shop-action-section')
     const grid = document.getElementById('shop-action-grid')
     const cards = mgrThreads.map(r=>{
-      const state=({offer:'제안 검토',reserved:'예약 중',waiting:'입금 대기',sent:'구매자 송금 신고',delivered:'인수 대기',hold:'거래 보류'})[r.stage]
-      return '<div class="shop-action-card"><div class="shop-action-main"><b>'+(r.buyer===mgrCurrentUserId?'구매':'판매')+' · '+state+'</b><div>'+mgrEscapeHtml(r.title)+' · '+formatPrice(r.amount)+'</div><div>'+mgrEscapeHtml(r.nickname||'상대방')+'</div></div><a class="shop-action-btn primary" href="/chat/?id='+encodeURIComponent(r.id)+'">채팅 열기</a></div>'
+      const state=r.stage==='sent'&&r.checked_at?'계정 인계 대기':({offer:'제안 검토',reserved:'예약 중',waiting:'입금 대기',sent:'구매자 송금 신고',delivered:'인수 대기',hold:'거래 보류'})[r.stage]
+      return '<div class="shop-action-card"><div class="shop-action-main"><b>'+(r.buyer===mgrCurrentUserId?'구매':'판매')+' · '+state+(r.number?' #'+mgrEscapeHtml(r.number):'')+'</b><div>'+mgrEscapeHtml(r.title)+' · '+formatPrice(r.amount)+'</div><div>'+mgrEscapeHtml(r.nickname||'상대방')+'</div></div><a class="shop-action-btn primary" href="/chat/?id='+encodeURIComponent(r.id)+'">채팅 열기</a></div>'
     })
 
     // 거래중 7일이 지나 시스템이 자동으로 판매완료 처리한 글 — 판매자가 확인하고 되돌릴 수 있다
@@ -857,7 +862,6 @@ export async function onRequest({ params }) {
     const l = t.listing
     if (!l) return ''
     const gameName = l.game?.nameKo ?? ''
-    const gameImg = l.game?.artImageUrl ?? ''
     const gameEmoji = l.game?.emoji ?? ''
     const chars = (l.characters ?? []).map(lc => lc.character?.nameKo).filter(Boolean)
     const stClass = { active: 'status-trading', seller_confirmed: 'status-seller-confirmed', completed: 'status-sold', cancelled: 'status-sold' }[t.status] ?? 'status-sold'
@@ -866,11 +870,11 @@ export async function onRequest({ params }) {
       ? \`<div><button class="my-item-btn review" onclick="event.stopPropagation();location.href='/review/?tradeId=\${t.id}'">후기작성</button></div>\` : ''
     return \`
       <div class="my-listing-item" onclick="location.href='/listing/?id=\${l.id}'">
-        \${gameImg ? \`<img class="my-listing-thumb" src="\${gameImg}" alt="\${gameName}">\` : \`<div class="my-listing-thumb-placeholder">\${gameEmoji}</div>\`}
+        <div class="my-listing-thumb-placeholder" aria-hidden="true">\${mgrEscapeHtml(gameEmoji || "🎮")}</div>
         <div class="my-listing-info">
-          <div class="my-listing-game">\${gameName}</div>
+          <div class="my-listing-game">\${mgrEscapeHtml(gameName)}</div>
           <div class="my-listing-price">\${formatPrice(t.dealPrice ?? l.price)}</div>
-          <div class="my-listing-chars">\${chars.length > 0 ? chars.join(', ') : '캐릭터 없음'}</div>
+          <div class="my-listing-chars">\${chars.length > 0 ? mgrEscapeHtml(chars.join(', ')) : '캐릭터 없음'}</div>
         </div>
         <div class="my-listing-meta">
           <div class="my-listing-status \${stClass}">\${stText}</div>
@@ -883,13 +887,24 @@ export async function onRequest({ params }) {
   function mgrRenderPurchases(myTrades) {
     const section = document.getElementById('shop-purchases-section')
     const list = document.getElementById('shop-purchases-list')
-    const historyTrades = myTrades.filter(t => t.status === 'completed' || t.status === 'cancelled')
+    const historyTrades = myTrades.filter(t => t.listing && (t.status === 'completed' || t.status === 'cancelled'))
     if (historyTrades.length === 0) {
       section.style.display = 'none'
       return
     }
     section.style.display = ''
     list.innerHTML = historyTrades.map(mgrRenderTradeItem).join('')
+    // Keep the placeholder until a registered image actually loads.
+    list.querySelectorAll('.my-listing-thumb-placeholder').forEach((slot, i) => {
+      const game = historyTrades[i].listing.game
+      const sources = [...new Set([game?.imageUrl, game?.artImageUrl].filter(Boolean))]
+      const image = new Image()
+      image.className = 'my-listing-thumb'
+      image.alt = ''
+      image.onload = () => slot.replaceWith(image)
+      image.onerror = () => { if (sources.length) image.src = sources.shift() }
+      if (sources.length) image.src = sources.shift()
+    })
   }
 
   // --- 상점 설정 (모달) ---

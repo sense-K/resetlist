@@ -328,6 +328,7 @@
       active: ['판매중', 'active'],
       trading: ['거래중', 'trading'],
       seller_confirmed: ['전달 완료 대기중', 'seller_confirmed'],
+      paused: ['판매 중지','sold'],
       sold: ['판매완료', 'sold']
     }
     const [statusText, statusClass] = statusMap[effectiveStatus] ?? ['판매중', 'active']
@@ -336,6 +337,13 @@
     const trustBadge = trustBadgeHtml(tradeCount)
     const ratingHtml = avgRating ? `<span class="seller-stat">⭐ ${avgRating}</span>` : ''
 
+    let receipts = ''
+    if (isMine && (l.status==='sold'||l.status==='active')) {
+      const {data:sales}=await db.rpc('rl_sales',{p_listing:l.id})
+      if (Array.isArray(sales) && sales.length) {
+        receipts='<div>내 거래 내역 · '+sales.map(s=>s.amount==null?'금액 미기록':formatPrice(Number(s.amount))).join(' / ')+'</div>'
+      }
+    }
     const actionHtml = await buildActionBox(l, myTrade, isMine, anyActiveTrade)
 
     document.getElementById('detail-content').innerHTML = `
@@ -362,10 +370,12 @@
         </div>
 
         <div class="detail-price-block">
-          <span class="detail-price">${formatPrice(l.price)}</span>
+          ${isMine?'등록가 ':''}<span class="detail-price">${formatPrice(l.price)}</span>
         </div>
 
+        ${receipts}
         ${actionHtml}
+        ${isMine?'<a class="trade-btn secondary" href="/trade/register/?copy='+encodeURIComponent(l.id)+'">같은 조건으로 새 글 등록</a>':''}
 
         ${chars.length > 0 ? `
         <div class="detail-section">
@@ -446,6 +456,7 @@
   }
 
   async function buildActionBox(l, myTrade, isMine, anyActiveTrade) {
+    if (l.status==='paused')return '<div class="status-info-box">판매를 중지한 글이에요.</div>'
     const chatLink = '/chat/?listing=' + encodeURIComponent(l.id)
     if (isMine && !anyActiveTrade && (l.status==='active'||l.chatLocked)) {
       return `<section class="trade-panel"><h2>내 판매계정 · 남은 재고 ${l.stock}개</h2>

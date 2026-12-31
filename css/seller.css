@@ -1,0 +1,26 @@
+.seller-box,.seller-tools,.seller-dialog { background:white; color:var(--ink); border:1px solid #dbe6ff; border-radius:18px; padding:16px; margin:14px 0; box-shadow:var(--shadow-card); font-size:14px; line-height:1.55; }
+.seller-box summary,.seller-tools summary { font-weight:800; cursor:pointer; }
+.seller-tools,.seller-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.seller-tools small { flex:1 1 150px; color:#51678b; }
+:is(.seller-box,.seller-tools,.seller-dialog,.account-row-header) :is(button,.seller-link),.seller-link {
+ display:inline-flex; justify-content:center; align-items:center; padding:9px 12px; border:0; border-radius:11px; background:#edf3ff; color:#2649bf; font:inherit; font-size:13px; font-weight:700; cursor:pointer;
+}
+.seller-box button:disabled { opacity:.55; cursor:wait; }
+.seller-box button.primary,.seller-tools button.primary { background:var(--blue-fill); color:white; }
+.seller-box :is(input:not([type=checkbox]),select,textarea) { border:1px solid #ccdafa; border-radius:10px; padding:10px; font:inherit; max-width:100%; width:100%; min-width:0; margin:5px 0; }
+.seller-dialog { margin:auto; width:min(94vw,500px); max-height:86dvh; overflow:auto; }
+.seller-dialog::backdrop { background:#0e1c48a1; }
+.seller-dialog article { padding:16px 0; white-space:pre-wrap; overflow-wrap:anywhere; border-bottom:1px solid var(--border); }
+.seller-dialog img { width:80px; margin:6px; vertical-align:middle; }
+.seller-dialog button { margin-top:12px; }
+.seller-box p { color:#536484; margin:8px 0; }
+.seller-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; color:#50617b; }
+.seller-totals strong { display:block; color:var(--primary); font-size:clamp(18px,4vw,26px); overflow-wrap:anywhere; }
+#seller-tools details { padding-top:12px; margin-top:12px; border-top:1px solid var(--border); }
+#seller-tools summary { font-size:16px; }
+#seller-tools .seller-row { margin-top:10px; }
+.sales-list { overflow:auto; max-height:60vh; }
+.sales-list article { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:15px 4px; overflow-wrap:anywhere; border-bottom:1px solid var(--border); }
+.sales-list article>a,.sales-list small { width:100%; color:#334a74; }
+.sales-list small { font-size:13px; white-space:pre-wrap; }
+.seller-code { display:block; padding:4px 10px; background:#e7eeff; color:#294ac5; font-weight:800; }

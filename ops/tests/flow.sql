@@ -4,7 +4,7 @@ create schema test_net;
 create table test_net._http_response(id bigint,status_code int,content text);
 create sequence test_net.requests;
 create function test_net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$select nextval('test_net.requests')$$;
-create table fixture."Listing"(id text primary key,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text,"autoCompletedAt" timestamptz);
+create table fixture."Listing"(id text primary key,"createdAt" timestamptz default now(),"bumpedAt" timestamptz,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text,"autoCompletedAt" timestamptz);
 create table fixture."User"(id text primary key,nickname text,"tradeCount" int default 0);
 create table fixture."Game"(id text,"nameKo" text);
 create table fixture."Server"(id text,"gameId" text,"nameKo" text);
@@ -48,7 +48,10 @@ begin
  perform fixture.act('x',x,'sent'); perform fixture.reject('x',x,'unpaid');
  assert (select stage='sent' and cancel_by is null from rltest.rooms where id=x);
  perform fixture.act('s',x,'hold'); perform fixture.act('s',x,'resume'); perform fixture.act('x',x,'resume');
- perform fixture.reject('x',x,'receive'); perform fixture.act('s',x,'deliver'); perform fixture.act('x',x,'receive');
+ perform fixture.reject('x',x,'receive'); perform fixture.reject('s',x,'deliver');
+ perform set_config('rltest.actor','s',true);
+ perform fixture.rl_confirm_payment(x,(select rev from rltest.rooms where id=x));
+ perform fixture.act('s',x,'deliver'); perform fixture.act('x',x,'receive');
  perform fixture.reject('x',x,'receive');
  assert (select status='sold' and stock=0 from fixture."Listing" where id='a');
  assert (select count(*)=1 from fixture."Trade");
@@ -118,6 +121,9 @@ begin
  b:=fixture.rl_open('b');
  perform fixture.act('x',b,'offer','18000'); perform fixture.act('s',b,'accept','은행 12345 이름');
  perform fixture.act('x',b,'reveal'); perform fixture.act('x',b,'sent');
+ perform fixture.reject('s',b,'deliver');
+ perform set_config('rltest.actor','s',true);
+ perform fixture.rl_confirm_payment(b,(select rev from rltest.rooms where id=b));
  perform fixture.act('s',b,'deliver'); perform fixture.act('x',b,'hold');
  perform fixture.reject('s',b,'refund'); perform fixture.act('s',b,'return');
  perform fixture.act('s',b,'refund'); perform fixture.reject('s',b,'refunded');
@@ -184,5 +190,64 @@ begin
  assert (select done and attempts=2 and ticket is null from rltest.delivery where room=r);
  perform fixture.rl_read(r,1112);
  assert not exists(select from rltest.delivery where room=r);
+end $$;
+
+
+-- Seller-only metadata, bulk write rollback and sold-out competitors.
+do $$
+declare r uuid; code text;
+begin
+ perform set_config('rltest.actor','s',true);
+ assert fixture.rl_manage(array['b'],'note','비공개 재고')=1;
+ code:=fixture.rl_inventory()->'b'->>'number';
+ assert code is not null;
+ assert fixture.rl_inventory()->'b'->>'note'='비공개 재고';
+ assert fixture.rl_manage(array['b'],'pause')=1;
+ assert (select status='paused' from fixture."Listing" where id='b');
+ assert fixture.rl_manage(array['b'],'resume')=1;
+ assert fixture.rl_manage(array['b'],'price','31500')=1;
+ begin
+  perform fixture.rl_manage(array['b','unknown'],'price','20000');
+  assert false;
+ exception when raise_exception then null; end;
+ assert (select price=31500 from fixture."Listing" where id='b');
+ begin
+  perform fixture.rl_manage(array['b'],'bump');
+  assert false;
+ exception when raise_exception then null; end;
+ update fixture."Listing" set "createdAt"=now()-interval '6 minutes' where id='b';
+ assert fixture.rl_manage(array['b'],'bump')=1;
+ assert exists(select from jsonb_array_elements(fixture.rl_sales('a')) j where j->>'amount'='29000');
+ assert (select stage='cancelled' from rltest.rooms where listing='a' and buyer='y' order by opened limit 1);
+ perform set_config('rltest.actor','x',true);
+ assert fixture.rl_inventory()='{}'::jsonb and fixture.rl_sales()='[]'::jsonb;
+ assert not exists(select from fixture.rl_inbox() j where j?'note' or j?'number');
+ begin
+  perform fixture.rl_manage(array['b'],'note','forbidden');
+  assert false;
+ exception when raise_exception then null; end;
+ r:=fixture.rl_open('b');
+ perform fixture.act('x',r,'offer','25000');
+ perform set_config('rltest.actor','s',true);
+ assert exists(select from fixture.rl_inbox(r) j where j->>'note'='비공개 재고');
+ perform fixture.act('s',r,'accept','은행 12345 이름');
+ begin
+  perform fixture.rl_manage(array['b'],'pause');
+  assert false;
+ exception when raise_exception then null; end;
+ perform fixture.act('x',r,'reveal');
+ perform fixture.act('x',r,'sent');
+ begin
+  perform fixture.rl_confirm_payment(r,(select rev from rltest.rooms where id=r));
+  assert false;
+ exception when raise_exception then null; end;
+ perform set_config('rltest.actor','s',true);
+ perform fixture.rl_confirm_payment(r,(select rev from rltest.rooms where id=r));
+ perform fixture.act('s',r,'deliver');
+ update rltest.rooms set delivered_at=now()-interval '25 hours' where id=r;
+ perform rltest.remind_receipt(); perform rltest.remind_receipt();
+ assert (select count(*)=1 from rltest.messages where room=r and body like '%24시간%');
+ assert (select stage='delivered' from rltest.rooms where id=r);
+ perform fixture.act('x',r,'receive');
 end $$;
 select 'ok' as flow, count(*) as events from rltest.messages;

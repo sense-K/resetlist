@@ -16,7 +16,7 @@ const ctx=vm.createContext({URL,location:{href:'https://example.test/chat/'},doc
 vm.runInContext(chat,ctx)
 const render=(user,stage,other={})=>vm.runInContext("me='"+user+"';deal("+JSON.stringify({stage,buyer:'b',seller:'s',stock:1,price:10000,bank:'PRIVATE',title:'<script>',...other})+")",ctx)
 const action=(a)=>'data-action="'+a+'"'
-for(const [stage,role,a] of [['chat','b','offer'],['offer','s','accept'],['reserved','b','reveal'],['waiting','b','sent'],['sent','s','deliver'],['delivered','b','receive']]){
+for(const [stage,role,a] of [['chat','b','offer'],['offer','s','accept'],['reserved','b','reveal'],['waiting','b','sent'],['sent','s','payment'],['delivered','b','receive']]){
  const page=render(role,stage)
  assert(page.includes(action(a)),stage)
  assert(!render(role==='b'?'s':'b',stage).includes(action(a)))
@@ -36,3 +36,8 @@ assert(render('b','waiting').includes('>송금했어요</button>'))
 for(const user of ['b','s'])assert(render(user,'sent').includes('>구매자 송금 신고</span>'))
 assert(render('s','sent').includes('은행 앱에서 입금 내역과 금액을 직접 확인'))
 assert(!render('s','sent').includes('입금 확인 완료'))
+
+assert(render('s','sent',{checked_at:'now'}).includes(action('deliver')))
+assert(!render('s','sent').includes(action('deliver')))
+assert(!render('b','offer',{number:23,note:'SECRET'}).includes('SECRET'))
+assert(render('s','offer',{number:23,note:'SECRET',amount:8000}).includes('20.0%'))

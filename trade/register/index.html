@@ -385,6 +385,7 @@
     .creq-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 <link rel="stylesheet" href="/css/pages.css">
+<link rel="stylesheet" href="/css/seller.css">
 </head>
 <body>
 
@@ -395,6 +396,12 @@
     <h1 class="sell-intro-title">판매계정 등록</h1>
     <a href="/trade/bulk/">여러 계정 등록 →</a>
   </div>
+  <div class="seller-tools">
+    <small id="draft-status" role="status">이 탭에서 작성 내용 자동 저장</small>
+    <button id="clear-draft">초기화</button>
+    <button class="primary" onclick="SellerForm.preview()">미리보기</button>
+  </div>
+  <dialog class="seller-dialog" id="sale-preview"><h2>구매자에게 보일 정보</h2><section></section><button onclick="this.closest('dialog').close()">닫기</button></dialog>
   <!-- STEP 1: 게임/서버 선택 -->
   <div class="step-panel active" id="panel-1">
     <div class="section-title" style="margin-bottom:20px;">게임과 서버를 선택하세요</div>
@@ -486,6 +493,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
+<script src="/js/sell.js"></script>
 
 <script>
   document.getElementById('navbar').innerHTML = renderNavbar('sell')
@@ -538,31 +546,31 @@
       </div>
     `).join('')
 
-    // 수정 모드: 기존 데이터 불러오기
-    if (editListingId) {
+    const copyId = !editListingId && params.get('copy')
+    if (editListingId || copyId) {
       const { data: listing } = await db.from('Listing')
         .select(`id, price, description, chatLocked, chatCapacity, status, gameId, serverId, type, stock, isAlwaysOn, images,
           game:Game(id, nameKo, slug, emoji, imageUrl),
           server:Server(id, nameKo),
           characters:ListingCharacter(count, character:Character(id, nameKo, tier, imageUrl)),
           currencies:ListingCurrency(amount, currency:Currency(id, nameKo, imageUrl, sortOrder))`)
-        .eq('id', editListingId).eq('userId', session.user.id).single()
+        .eq('id', editListingId || copyId).eq('userId', session.user.id).single()
       if (!listing) { alert('판매계정을 찾을 수 없어요'); location.replace('/trade/'); return }
 
-      if (listing.chatLocked || listing.status !== 'active') {
+      if (!copyId && (listing.chatLocked || listing.status !== 'active')) {
         alert('거래 중이거나 판매 완료된 계정은 수정할 수 없어요.')
         location.replace('/chat/'); return
       }
-      if (listing.chatCapacity != null) document.getElementById('stock-input').disabled=true
+      if (!copyId && listing.chatCapacity != null) document.getElementById('stock-input').disabled=true
       // 게임 선택
-      if (games.find(g => g.id === listing.gameId)) {
-        await selectGame(listing.gameId)
-        // 서버 선택
-        if (listing.serverId) {
-          const serverSel = document.getElementById('server-select')
-          serverSel.value = listing.serverId
-          selectedServerId = listing.serverId
-        }
+      if (!games.find(g => g.id === listing.gameId)) {
+        alert('비활성 게임이에요. 게임을 다시 선택하세요.'); location.replace('/trade/register/'); return
+      }
+      await selectGame(listing.gameId)
+      if (listing.serverId) {
+        const serverSel = document.getElementById('server-select')
+        serverSel.value = listing.serverId
+        selectedServerId = serverSel.value || null
       }
 
       // 캐릭터 선택 (selectedChars를 먼저 세팅 후 loadChars 호출)
@@ -592,20 +600,21 @@
       // 가격/재고/설명/연락처
       document.getElementById('price-input').value = listing.price ? Number(listing.price).toLocaleString('ko-KR') : ''
       document.querySelector('details.stock-extra:not(#contents)').open = listing.stock > 1 || !!listing.isAlwaysOn
-      document.getElementById('stock-input').value = listing.stock ?? 1
+      document.getElementById('stock-input').value = copyId ? 1 : listing.stock ?? 1
       document.getElementById('desc-input').value = listing.description ?? ''
-      listingImages = (Array.isArray(listing.images) ? listing.images : []).map(u => ({ url: u }))
+      listingImages = copyId ? [] : (Array.isArray(listing.images) ? listing.images : []).map(u => ({ url: u }))
       renderImageGrid()
 
       document.getElementById('contents').open = !!(listing.characters?.length || listing.currencies?.length)
     }
+    await SellerForm.start(session.user.id,games,!!copyId)
     loadingEdit=false
   }
 
   async function selectGame(gameId) {
     const g = gameStore[gameId]
     if (!g) return
-    if (selectedGameId === g.id && selectedServerId) return
+    if (selectedGameId === g.id || !SellerForm.switching(g.id)) return
     document.getElementById('uid-input').value=''
     selectedServerId = null
     selectedGameId = g.id
@@ -640,6 +649,8 @@
     document.getElementById('server-group').style.display = 'block'
     document.getElementById('uid-lookup-section').style.display = ['genshin','zzz','starrail'].includes(g.slug)?'block':'none'
     if (!editListingId || !loadingEdit) await loadChars()
+    document.querySelector('.sell-heading a').href='/trade/bulk/?game='+encodeURIComponent(g.slug)
+    SellerForm.save()
   }
 
   async function loadChars() {
@@ -825,12 +836,14 @@
     }
     updateCharItem(charId)
     renderSelectedChars()
+    SellerForm.save()
   }
 
   function removeChar(charId) {
     delete selectedChars[charId]
     updateCharItem(charId)
     renderSelectedChars()
+    SellerForm.save()
   }
 
   function updateCharItem(charId) {
@@ -999,6 +1012,7 @@
 
       renderCharGrid()
       renderSelectedChars()
+      SellerForm.save()
     } catch { showUidResult('error', '조회에 실패했어요') }
     finally { btn.disabled = false; btn.textContent = '조회' }
   }
@@ -1071,7 +1085,7 @@
     return urls
   }
 
-  const publishRequest=crypto.randomUUID()
+  let publishRequest=crypto.randomUUID()
   async function submitListing() {
     if(loadingEdit) return
     const price = Number(document.getElementById('price-input').value.replace(/,/g, ''))
@@ -1092,6 +1106,7 @@
       const authUser = await requireAuth()
       if (!authUser) return
 
+      SellerForm.checkUser(authUser.id)
       const desc = document.getElementById('desc-input').value || null
 
       // 이미지 업로드 (신규 파일만 올라가고, 기존 URL 은 그대로 유지)
@@ -1111,6 +1126,7 @@
       if (error?.code==='23505' && error.message.includes('rl_publish_once')) throw Error('이미 등록된 요청이에요. 내 상점에서 확인하세요.')
       if (error?.code==='23505' && accountUid) throw Error('이미 등록한 UID예요. 내 상점에서 기존 글을 확인하세요.')
       if (error) throw error
+      SellerForm.clear()
       window.location.href='/listing/?id='+encodeURIComponent(ids[0])
     } catch (e) {
       console.error(e)

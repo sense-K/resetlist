@@ -27,17 +27,29 @@ async function rpc(method,params={}){
  if(error)throw error
  return data
 }
+function stageLabel(r){
+ if(r.stage==='cancelled'&&!r.amount&&r.status==='sold')return '품절 · 제안 종료'
+ if(r.stage==='sent'&&r.checked_at)return '계정 인계 대기'
+ return stages[r.stage]
+}
+function itemCode(r){
+ return r.seller===me&&r.number?'#'+esc(r.number)+' · ':''
+}
+function countdown(until){
+ const seconds=Math.max(0,Math.ceil((Date.parse(until)-Date.now())/1000))
+ return seconds?'남은 시간 '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'기한 경과'
+}
 function showList(){
  for(const button of $('filters').children)button.classList.toggle('selected',button.dataset.mode===filter)
  $('listTitle').textContent=sales?'이 글의 채팅':'채팅'
  const filtered=rooms.filter(r=>!sales||(r.listing===sales&&r.seller===me)).filter(r=>filter==='all'||(filter==='buy'&&r.buyer===me)||(filter==='sell'&&r.seller===me)||(filter==='unread'&&r.unread))
  $('chats').innerHTML=filtered.map(r=>`<button class="${r.id===active?'selected':''}" data-id="${r.id}">
  <div class="pair"><b class="grow">${esc(r.nickname||'상대방')}</b><time>${clock(r.stamp)}</time></div>
- <p>${esc(r.preview||'첫 메시지를 보내 보세요')}</p><div class="line"><span class="tag">${stages[r.stage]}</span>
- <span class="grow">${esc(r.title)} · ${money(r.amount||r.price)}</span>${r.unread?'<span class="count">'+r.unread+'</span>':''}</div></button>`).join('')||'<p style="padding:18px">표시할 대화가 없어요.</p>'
+ <p>${esc(r.preview||'첫 메시지를 보내 보세요')}</p><div class="line"><span class="tag">${stageLabel(r)}</span>
+ <span class="grow">${itemCode(r)}${esc(r.title)} · ${money(r.amount||r.price)}</span>${r.unread?'<span class="count">'+r.unread+'</span>':''}</div></button>`).join('')||'<p style="padding:18px">표시할 대화가 없어요.</p>'
 }
 function selectRoom(id){
- active=id; log=[]; showing=''; $('text').value=''; $('stream').replaceChildren(); $('popup').close()
+ $('deal').replaceChildren(); $('quick').value=''; active=id; log=[]; showing=''; $('text').value=''; $('stream').replaceChildren(); $('popup').close()
  updateChatUrl()
  layout(); sync()
 }
@@ -49,7 +61,10 @@ function layout(){
  $('nickname').textContent=r.nickname||'상대방'
  $('block').textContent=r.blocked?'차단 해제':'차단'
  $('send').hidden=r.blocked
+ const opened=$('deal').querySelector('.private-note')?.open
  $('deal').innerHTML=deal(r)
+ if(opened&&$('deal').querySelector('.private-note'))$('deal').querySelector('.private-note').open=true
+ $('responses').hidden=r.seller!==me||r.blocked
 }
 function deal(r){
  const buyer=r.buyer===me, amount=r.amount||r.price
@@ -75,7 +90,10 @@ function deal(r){
   add('hold','취소 요청');break
  case 'sent':
   tip=buyer?'송금 신고를 보냈어요. 판매자가 입금 내역을 확인할 때까지 추가 송금하지 마세요.':'구매자가 송금했다고 신고했어요. 은행 앱에서 입금 내역과 금액을 직접 확인한 뒤 계정을 전달하세요.'
-  if(!buyer)add('deliver','계정 전달 완료',true)
+  if(r.checked_at){
+    tip=buyer?'판매자가 입금을 확인했어요. 계정 인계를 기다려 주세요.':'입금 내역 확인을 기록했어요. 계정을 이전한 뒤 전달 완료를 눌러 주세요.'
+    if(!buyer)add('deliver','계정 전달 완료',true)
+  }else if(!buyer)add('payment','입금 내역 확인',true)
   add('hold','문제 발생 · 취소');break
  case 'delivered':
   tip=buyer?'로그인, 캐릭터·재화, 연동 및 관리 권한을 모두 확인하세요.':'구매자가 계정을 확인하고 있어요.'
@@ -102,17 +120,21 @@ function deal(r){
   break
  case 'done':
   tip='구매자가 계정 인수를 확인했어요.'
+  if(!buyer)buttons='<a href="/trade/register/?copy='+encodeURIComponent(r.listing)+'">같은 조건으로 새 글 등록 →</a>'
   if(buyer)buttons='<a href="/review/?tradeId='+encodeURIComponent(r.trade_id)+'">거래 후기 작성 →</a>'
   break
- case 'cancelled': tip='취소 절차가 완료됐어요.';break
+ case 'cancelled': tip=!r.amount&&r.status==='sold'?'다른 구매자에게 판매가 완료됐어요. 송금하지 마세요.':'취소 절차가 완료됐어요.';break
  }
  const bank=r.stage==='waiting'&&buyer?'<div class="bank">'+esc(r.bank||'입금 정보를 다시 불러오세요.')+'</div>':''
- const deadline=r.until_at&&r.stage!=='hold'?'<small>'+(r.stage==='waiting'?'입금 예정 · 자동 취소 없음':'만료 예정')+' '+clock(r.until_at)+'</small>':''
- return `<div class="pair"><a class="ellipsis" href="/listing/?id=${encodeURIComponent(r.listing)}">${esc(r.title)} ↗</a><span class="tag">${stages[r.stage]}</span></div>
+ const note=!buyer&&r.note?'<details class="private-note"><summary>판매자 메모</summary>'+esc(r.note)+'</details>':''
+ const comparison=r.stage==='offer'&&r.price>0?'<small>등록가 '+money(r.price)+' · '+(r.amount===r.price?'동일 금액':(Math.abs(r.amount-r.price)*100/r.price).toFixed(1)+'% '+(r.amount<r.price?'낮음':'높음'))+'</small>':''
+ const deadline=['offer','reserved'].includes(r.stage)&&r.until_at?'<small id="countdown">'+countdown(r.until_at)+'</small>':r.until_at&&r.stage!=='hold'?'<small>'+(r.stage==='waiting'?'입금 예정 · 자동 취소 없음':'만료 예정')+' '+clock(r.until_at)+'</small>':''
+ return `<div class="pair"><a class="ellipsis" href="/listing/?id=${encodeURIComponent(r.listing)}">${itemCode(r)}${esc(r.title)} ↗</a><span class="tag">${stageLabel(r)}</span></div>
  <div class="pair"><strong>${money(amount)}</strong>${!buyer&&r.slot?'<small>재고 #'+r.slot+'</small>':''}${deadline}</div>
- ${bank}<p>${tip}</p>${buttons?'<div class="actions">'+buttons+'</div>':''}`
+ ${comparison}${note}${bank}<p>${tip}</p>${buttons?'<div class="actions">'+buttons+'</div>':''}`
 }
 const prompts={
+ payment:['입금 내역 확인','은행 앱에서 이 거래의 금액이 실제로 입금된 것을 직접 확인했나요? 송금 신고나 캡처만으로 확인하지 마세요. 확인을 기록해도 계정은 자동 전달되지 않아요.'],
  offer:['거래 제안','계정 1개에 지불할 최종 금액을 적어 주세요. 제안은 10분 동안 유효해요.','금액(원)'],
  accept:['거래 제안 수락','이 구매자에게 송금용 계좌 정보를 제공하고 재고 1개를 예약해요. 계좌 공개 후에는 일방 취소할 수 없어요. 입력한 계좌 정보는 예약 만료·취소·완료 시 삭제돼요.','은행','계좌번호','예금주'],
  reveal:['입금 정보 확인','판매자에게 직접 송금하는 거래예요. 리세리스트는 입금과 환불을 보장하지 않아요. 계좌를 열면 양측 확인 후에만 취소할 수 있어요.'],
@@ -144,7 +166,8 @@ async function act(data,value='',nonce=crypto.randomUUID()){
  if(busy||active!==data.id)return false
  busy=true;$('go').disabled=true
  try{
-   await rpc('act',{p_room:data.id,p_action:data.action,p_rev:data.rev,p_value:value,p_nonce:nonce})
+   if(data.action==='payment')await rpc('confirm_payment',{p_room:data.id,p_rev:data.rev})
+   else await rpc('act',{p_room:data.id,p_action:data.action,p_rev:data.rev,p_value:value,p_nonce:nonce})
    if(data.action==='report')notice('신고가 접수됐어요.')
    return true
  }catch(e){fail(e);return false}
@@ -266,9 +289,48 @@ async function sync(){
  }catch(e){fail(e)}
  finally{syncing=false;if(again){again=false;sync()}}
 }
+function initReplies(){
+ const key='rl.replies.'+me
+ let replies=['지금 거래 가능해요. 금액을 제안해 주세요.','입금 내역을 확인한 뒤 계정을 전달할게요.']
+ try{const items=JSON.parse(localStorage.getItem(key));if(Array.isArray(items))replies=items}catch{}
+ function draw(){
+   $('quick').replaceChildren(new Option('자주 쓰는 답변',''),...replies.map((r,i)=>new Option(r,String(i))))
+ }
+ function save(){
+   try{localStorage.setItem(key,JSON.stringify(replies))}catch{notice('이 기기에 저장하지 못했어요.')}
+   draw()
+ }
+ draw()
+ $('quick').onchange=()=>{
+   if($('quick').value==='')return
+   if(!$('text').value||confirm('작성 중인 메시지를 바꿀까요?'))$('text').value=replies[Number($('quick').value)]
+   $('text').focus()
+ }
+ $('save-reply').onclick=()=>{
+   const reply=prompt('이 브라우저에 저장할 답변 (300자) · 개인정보나 계좌번호는 입력하지 마세요.')?.trim()
+   if(!reply)return
+   if(reply.length>300||replies.length>=20)return notice('답변은 300자 이내, 최대 20개까지 저장해요.')
+   replies.push(reply);save()
+ }
+ $('drop-reply').onclick=()=>{
+   if(!$('quick').value)return notice('삭제할 답변을 먼저 선택하세요.')
+   if(confirm('선택한 답변을 삭제할까요?')){replies.splice(Number($('quick').value),1);save()}
+ }
+}
 async function initChat(){
  const u=await requireAuth();if(!u)return
  me=u.id
+ initReplies()
+ setInterval(()=>{
+   const timer=$('countdown'),r=current()
+   if(timer&&r?.until_at){
+     timer.textContent=countdown(r.until_at)
+     if(Date.parse(r.until_at)<=Date.now()){
+       const accept=$('deal').querySelector('[data-action="accept"],[data-action="reveal"]')
+       if(accept)accept.disabled=true
+     }
+   }
+ },1000)
  if(url.searchParams.has('listing')){
    try{active=await rpc('open',{p_listing:url.searchParams.get('listing')});history.replaceState(null,'','/chat/?id='+active)}
    catch(e){fail(e)}

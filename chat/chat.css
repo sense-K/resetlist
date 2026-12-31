@@ -90,3 +90,8 @@ main a,#fields input[type=checkbox] { color:#2647d4; accent-color:var(--primary)
   #deal { max-height:34dvh; }
   #send { padding-block:5px; }
 }
+#responses{display:flex;gap:5px;align-items:center;padding:6px 10px;background:white}
+#responses select{flex:1;max-width:100%;border:1px solid #cfdef8;background:#f6f9ff;color:#23459b;padding:8px;border-radius:9px}
+#responses button{font-size:12px;padding:8px;white-space:nowrap}
+#countdown{color:#2246ca;font-variant-numeric:tabular-nums}
+.private-note{font-size:13px;color:#4d6087;overflow-wrap:anywhere}

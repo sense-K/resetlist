@@ -1,5 +1,5 @@
 import {readFileSync as file} from 'node:fs'
-const migration=file('ops/sql/direct-chat.sql','utf8')
+const migration=(file('ops/sql/direct-chat.sql','utf8')+'\n'+file('ops/sql/seller.sql','utf8'))
 .replace(/^alter publication.*$|^select cron.schedule.*$|^grant select \(id,.*$/gm,'')
 .replace(/insert into storage.buckets[^;]+;/,'')
 .replaceAll('public.', 'fixture.').replaceAll("'public'::regnamespace","'fixture'::regnamespace")
