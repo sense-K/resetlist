@@ -606,7 +606,7 @@
     // 수정 모드: 기존 데이터 불러오기
     if (editListingId) {
       const { data: listing } = await db.from('Listing')
-        .select(`id, price, description, kakaoOpenChatUrl, gameId, serverId, type, stock, isAlwaysOn, images,
+        .select(`id, price, description, gameId, serverId, type, stock, isAlwaysOn, images,
           game:Game(id, nameKo, slug, emoji, imageUrl),
           server:Server(id, nameKo),
           characters:ListingCharacter(count, character:Character(id, nameKo, tier, imageUrl)),
@@ -654,7 +654,8 @@
       document.getElementById('stock-input').value = listing.stock ?? 1
       document.getElementById('always-on-checkbox').checked = !!listing.isAlwaysOn
       document.getElementById('desc-input').value = listing.description ?? ''
-      document.getElementById('contact-input').value = listing.kakaoOpenChatUrl ?? ''
+      const {data:contact}=await db.from('Listing').select('kakaoOpenChatUrl').eq('id',editListingId).single()
+      document.getElementById('contact-input').value = contact?.kakaoOpenChatUrl ?? ''
       listingImages = (Array.isArray(listing.images) ? listing.images : []).map(u => ({ url: u }))
       renderImageGrid()
 
@@ -1266,7 +1267,7 @@
           viewCount: 0,
           createdAt: updatedAt,
           updatedAt,
-        }).select().single()
+        }).select('id').single()
         if (error) throw error
 
         if (Object.keys(selectedChars).length > 0) {

@@ -672,7 +672,7 @@
           viewCount: 0,
           createdAt: now,
           updatedAt: now,
-        }).select().single()
+        }).select('id').single()
         if (error) throw error
 
         if (Object.keys(row.chars).length > 0) {

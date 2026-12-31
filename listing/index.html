@@ -198,7 +198,7 @@
     const { data: listing, error } = await db
       .from('Listing')
       .select(`
-        id, price, description, kakaoOpenChatUrl, createdAt, viewCount, status, userId, gameId, type, stock, images, autoCompletedAt,
+        id, price, description, createdAt, viewCount, status, userId, gameId, type, stock, images, autoCompletedAt,
         game:Game(nameKo, slug, emoji, imageUrl, artImageUrl),
         server:Server(nameKo),
         user:User(username, nickname, tradeCount, avgRating, sellerGrade),
@@ -243,6 +243,13 @@
       .in('status', ['active', 'seller_confirmed'])
       .maybeSingle()
 
+    // During the chat cutover the Listing projection stays public, but the old
+    // contact is only needed by a buyer with an existing transaction.
+    if (myTrade?.status === 'active') {
+      const {data,error}=await db.from('Listing').select('kakaoOpenChatUrl').eq('id',listing.id).single()
+      const link=error ? (await db.rpc('rl_legacy_contact',{p_listing:listing.id})).data : data?.kakaoOpenChatUrl
+      if (/^https:\/\/(open|invite)\.kakao\.com\/[A-Za-z0-9_/?=&.-]+$/.test(link)) listing.kakaoOpenChatUrl=link
+    }
     render(listing, myTrade, anyActiveTrade)
   }
 
