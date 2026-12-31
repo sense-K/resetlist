@@ -4,6 +4,7 @@ const BASE = 'https://resetlist.kr'
 
 // 정적 URL 목록 (캐릭터 상세 제외한 모든 페이지)
 const STATIC_URLS = [
+  { loc: '/guide/', priority: '0.9', changefreq: 'monthly' },
   { loc: '/',                              priority: '1.0', changefreq: 'daily'   },
   { loc: '/game/',                         priority: '0.8', changefreq: 'weekly'  },
   { loc: '/game/genshin/',                 priority: '0.8', changefreq: 'weekly'  },

@@ -462,6 +462,7 @@
   <div class="step-panel active" id="panel-3">
     <div class="form-group">
       <label class="form-label" for="price-input">판매가격 <span style="color:red">*</span></label>
+      <a id="price-compare" href="/trade/price/" target="_blank" rel="noopener" style="color:var(--primary);font-size:14px">선택한 캐릭터로 시세 비교 ↗</a>
       <div class="price-input-wrap">
         <input type="text" inputmode="numeric" class="form-input" id="price-input" placeholder="50,000" oninput="handlePriceInput(this)">
         <span class="price-unit">원</span>
@@ -503,6 +504,13 @@
   let selectedGameId = null
   let selectedGame = null
   let selectedServerId = null
+  document.getElementById('price-compare').addEventListener('click', function () {
+    const q = new URLSearchParams()
+    if (selectedGame?.slug) q.set('game', selectedGame.slug)
+    if (selectedServerId) q.set('server', selectedServerId)
+    for (const id of Object.keys(selectedChars).slice(0,5)) q.append('char',id)
+    this.href = '/trade/price/?' + q
+  })
   let selectedChars = {}  // { charId: { char, count } }
   let allChars = []
   let allCurrencies = []

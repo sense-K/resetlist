@@ -1,3 +1,4 @@
+import {marketSnapshot,summary} from '../../../../js/market-server.js'
 const SUPABASE_URL = 'https://ltcibadxwkupwjikqzik.supabase.co'
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx0Y2liYWR4d2t1cHdqaWtxemlrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUxMTQ5OTEsImV4cCI6MjA5MDY5MDk5MX0.KYrP2xopjSxBOee2KcS8tM89misAkyzfBvx0828t4No'
 const ZZZ_GAME_ID = 'a7373b76-ee03-4dda-809f-1ccb7c5aa4be'
@@ -81,18 +82,8 @@ export async function onRequest({ params }) {
   }
 
   // 거래 통계
-  const lcRows = await supaGet(
-    `ListingCharacter?characterId=eq.${c.id}&select=listing:Listing!inner(id,price,status)&limit=200`
-  )
-  const activePrices = (lcRows || [])
-    .map(lc => lc.listing)
-    .filter(l => l?.status === 'active')
-    .map(l => Number(l.price))
-  const tradeStats = {
-    active_count: activePrices.length,
-    min_price: activePrices.length ? Math.min(...activePrices) : null,
-    max_price: activePrices.length ? Math.max(...activePrices) : null,
-  }
+  const market = await marketSnapshot(SUPABASE_URL, SUPABASE_KEY, 'zzz', c.id)
+  const tradeStats = {active_count:market?.n || 0,min_price:market?.min,max_price:market?.max}
   const fmt = n => n != null ? Number(n).toLocaleString('ko-KR') : ''
 
   // SEO
@@ -297,39 +288,14 @@ export async function onRequest({ params }) {
     </div>
   </section>
 
-  ${tradeStats.active_count > 0 ? `
-  <section class="trade-widget">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-      <i class="guild-icon" aria-hidden="true"></i>
-      <h2 style="margin:0;font-size:22px;font-weight:700;">${esc(c.nameKo)} 보유 계정 거래</h2>
-    </div>
-    <div class="tw-stats">
-      <div style="background:rgba(255,255,255,0.08);padding:16px;border-radius:10px;">
-        <div style="font-size:13px;opacity:0.7;margin-bottom:6px;">현재 판매중</div>
-        <div style="font-size:28px;font-weight:800;">${tradeStats.active_count}<span style="font-size:16px;opacity:0.7;"> 개</span></div>
-      </div>
-      <div style="background:rgba(255,255,255,0.08);padding:16px;border-radius:10px;">
-        <div style="font-size:13px;opacity:0.7;margin-bottom:6px;">가격대</div>
-        <div style="font-size:18px;font-weight:700;">${fmt(tradeStats.min_price)}원${tradeStats.min_price !== tradeStats.max_price ? ` ~ ${fmt(tradeStats.max_price)}원` : ''}</div>
-      </div>
-    </div>
-    <a href="/trade/zzz/?character=${esc(slug)}"
-       style="display:block;text-align:center;padding:14px;background:#f59e0b;color:#1e293b;font-weight:700;font-size:16px;border-radius:10px;text-decoration:none;margin-top:20px;">
-      → ${esc(c.nameKo)} 보유 계정 보러가기
-    </a>
-    <p style="margin:12px 0 0;font-size:12px;opacity:0.6;text-align:center;">※ 가격은 ${esc(c.nameKo)}을(를) 보유한 전체 계정 기준입니다</p>
-  </section>` : `
-  <section class="trade-widget vacant">
-    <div style="text-align:center;">
-      <i class="guild-icon" aria-hidden="true"></i>
-      <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#78350f;">${esc(c.nameKo)} 보유 계정이 아직 없어요</h2>
-      <p style="margin:0 0 20px;font-size:14px;color:#92400e;">${esc(c.nameKo)}을(를) 가진 계정의 첫 판매자가 되어보세요</p>
-      <a href="/trade/register/?game=zzz"
-         style="display:inline-block;padding:12px 28px;background:#f59e0b;color:#fff;font-weight:700;border-radius:10px;text-decoration:none;">
-        판매계정 등록하기
-      </a>
-    </div>
-  </section>`}
+  <section class="market" data-market-character="${esc(c.id)}" data-game="zzz">
+    <h2>${esc(c.nameKo)} 보유 계정 분석</h2>
+    <div id="market-results" aria-live="polite" data-snapshot="${esc(JSON.stringify(market))}">${summary(market)}</div>
+    <div class="market-actions"><a href="/trade/zzz/?character=${encodeURIComponent(slug)}">보유 매물 보기</a>
+    <a href="/trade/price/zzz/?char=${encodeURIComponent(c.id)}">다른 캐릭터와 조합 비교</a></div>
+  </section>
+  <link rel="stylesheet" href="/css/market.css">
+  <script defer src="/js/market.js"></script>
 
   <h2 class="gc-h2">⚔️ 스킬</h2>
   ${skillsHtml}
