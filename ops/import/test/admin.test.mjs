@@ -101,6 +101,9 @@ test('admin browser: radar → draft → preview → approve → publish → dir
   try {
     await click(/신작 대시보드/)
     await click('게임 등록 →')
+    assert.equal(await page.isChecked('#catalog-auto'), false)
+    assert.match(await page.textContent('#catalog-connection'), /연결 대기/)
+    await page.check('#catalog-auto')
     assert.equal(await page.inputValue('#new-game-slug'), 'star')
     await click(/비공개 등록/)
     await page.locator('[data-action=pause]').waitFor()

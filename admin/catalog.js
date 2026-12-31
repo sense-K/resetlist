@@ -188,7 +188,7 @@ const catalog = (() => {
       pick()
     else render()
     if (profiles.some((p) => p.request || Date.parse(p.lease_until) > Date.now()))
-      timer = setTimeout(() => refresh(), 10000)
+      timer = setTimeout(() => refresh(), radar.connected ? 10000 : 60000)
   }
   function open(id) {
     el('catalog-pick').value = id + '/character'

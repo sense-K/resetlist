@@ -6,6 +6,9 @@ const radar = (() => {
       .toLowerCase()
       .replace(/[^a-z0-9가-힣]/g, '')
   let rows = []
+  let connected = false
+  let autoChosen = false
+  el('catalog-auto').addEventListener('change', () => { autoChosen = true })
   function render() {
     const filter = el('radar-filter').value
     const known = new Set(allGames.flatMap((g) => [norm(g.nameKo), norm(g.nameEn)]).filter(Boolean))
@@ -79,7 +82,7 @@ const radar = (() => {
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-|-$/g, '')
           if (x.icon && !x.icon.endsWith('.ico')) el('new-game-image').value = x.icon
-          el('catalog-auto').checked = true
+          el('catalog-auto').checked = connected
           el('catalog-create').scrollIntoView()
           mark(false)
         },
@@ -97,6 +100,14 @@ const radar = (() => {
       db.from('RadarStatus').select('*').eq('id', 1).maybeSingle(),
     ])
     const state = latest.data
+    connected = !!state?.checked && Date.now() - Date.parse(state.checked) <= 86400000
+    if (!autoChosen) el('catalog-auto').checked = connected
+    el('catalog-connection').textContent = latest.error
+      ? '수집기 상태를 확인하지 못했어요.'
+      : connected
+        ? '수집기 연결됨 · 자동 탐색 결과를 검토하고 승인할 수 있어요.'
+        : (state?.checked ? '수집기 지연' : '수집기 연결 대기 중') +
+          ' · 캐릭터는 지금 직접 등록할 수 있어요. 자동 탐색 요청은 연결 후 처리돼요.'
     rows = items.data || []
     el('radar-time').textContent =
       items.error || latest.error
@@ -110,5 +121,5 @@ const radar = (() => {
             (Date.now() - Date.parse(state.checked) > 86400000 ? ' · 수집기 지연' : '')
     render()
   }
-  return { render, load }
+  return { render, load, get connected() { return connected } }
 })()
