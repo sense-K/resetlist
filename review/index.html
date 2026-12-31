@@ -130,7 +130,7 @@
     const { data: trade, error } = await db
       .from('Trade')
       .select(`
-        id, type, status, listingId, sellerId,
+        id, type, status, listingId, sellerId, dealPrice,
         listing:Listing(price, game:Game(nameKo, emoji, imageUrl), user:User(nickname))
       `)
       .eq('id', tradeId)
@@ -177,7 +177,7 @@
           }
           <div class="listing-summary-info">
             <div class="listing-summary-game">${gameName}</div>
-            <div class="listing-summary-price">${formatPrice(l.price)}</div>
+            <div class="listing-summary-price">${formatPrice(trade.dealPrice ?? l.price)}</div>
           </div>
         </div>
 
@@ -193,7 +193,7 @@
           <textarea class="form-textarea" id="review-content-input" placeholder="거래 후기를 자유롭게 남겨주세요" rows="3"></textarea>
         </div>
 
-        <button class="btn btn-primary btn-full" id="submit-btn" onclick="submitReview('${trade.id}', '${trade.sellerId}', '${trade.listingId}', '${trade.status}')">후기 작성 및 수령 확인하기</button>
+        <button class="btn btn-primary btn-full" id="submit-btn" onclick="submitReview('${trade.id}', '${trade.sellerId}', '${trade.listingId}', '${trade.status}')">후기 등록하기</button>
       </div>
     `
   }
@@ -273,7 +273,7 @@
     } catch (e) {
       console.error(e)
       alert('에러: ' + (e?.message ?? JSON.stringify(e)))
-      btn.disabled = false; btn.textContent = '후기 작성 및 수령 확인하기'
+      btn.disabled = false; btn.textContent = '후기 등록하기'
     }
   }
 </script>

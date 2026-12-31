@@ -275,16 +275,7 @@
     </div>
   </div>
 
-  <!-- 공통 카카오 링크 -->
-  <div class="settings-section">
-    <div class="settings-section-title">공통 설정</div>
-    <div class="form-group" style="margin-bottom:0;">
-      <label class="form-label">카카오 오픈채팅 링크 <span style="color:red">*</span></label>
-      <input type="url" class="form-input" id="kakao-input" placeholder="https://open.kakao.com/o/...">
-      <div style="font-size:12px;color:#888;margin-top:6px;">모든 계정에 동일하게 적용돼요</div>
-    </div>
-  </div>
-
+  <p style="margin:12px 0;font-size:13px">문의는 리세리스트 채팅으로 받아요. 같은 계정을 중복 등록하지 마세요.</p>
   <!-- 계정 목록 -->
   <div style="font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
     <span>계정 목록</span>
@@ -315,6 +306,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
+
 <script>
   document.getElementById('navbar').innerHTML = renderNavbar('sell')
   loadAndRenderGameUI(null)
@@ -351,6 +343,12 @@
   }
 
   async function init() {
+    const { data: { session } } = await db.auth.getSession()
+    if (!session) {
+      location.replace('/auth/?next=' + encodeURIComponent(location.pathname + location.search))
+      return
+    }
+
     const { data: games } = await db.from('Game').select('id, nameKo, slug, emoji, imageUrl')
       .eq('isActive', true).order('sortOrder', { nullsFirst: false }).order('nameKo')
     const grid = document.getElementById('game-select-grid')
@@ -372,11 +370,15 @@
   async function selectGame(gameId) {
     const g = gameStore[gameId]
     if (!g) return
+    if (selectedGameId === g.id && selectedServerId) return
+    selectedServerId = null
     selectedGameId = g.id
     selectedGame = g
     allChars = []
     // 기존 행 캐릭터 초기화
-    rows.forEach(r => { r.chars = [] })
+    rows.forEach(r => { r.chars = {}; r.currencies = {} })
+    allCurrencies = []
+    renderAllRows()
 
     document.querySelectorAll('.game-select-card').forEach(el => el.classList.remove('selected'))
     document.getElementById('gcard-' + g.id)?.classList.add('selected')
@@ -385,26 +387,30 @@
     const serverSel = document.getElementById('server-select')
     serverSel.innerHTML = '<option value="">서버 선택</option>'
     const { data: servers } = await db.from('Server').select('id, nameKo').eq('gameId', g.id)
+    if (selectedGame !== g) return
     servers?.forEach(s => {
       const opt = document.createElement('option')
       opt.value = s.id; opt.textContent = s.nameKo; serverSel.appendChild(opt)
     })
+    if (servers?.length === 1) {
+      serverSel.value = servers[0].id
+      selectedServerId = serverSel.value
+    }
     serverSel.onchange = () => { selectedServerId = serverSel.value }
     document.getElementById('server-group').style.display = 'block'
 
     // 캐릭터 로드
     const { data: chars } = await db.from('Character').select('id, nameKo, tier, imageUrl')
       .eq('gameId', g.id).eq('isActive', true).order('sortOrder')
+    if (selectedGame !== g) return
     allChars = chars ?? []
 
     // 재화 로드
     const { data: currencies } = await db.from('Currency').select('id, nameKo, imageUrl, sortOrder')
       .eq('gameId', g.id).eq('isActive', true).order('sortOrder').order('nameKo')
+    if (selectedGame !== g) return
     allCurrencies = currencies ?? []
     currencies?.forEach(c => { currencyStore[c.id] = c })
-
-    // 기존 행 재화 초기화
-    rows.forEach(r => { r.currencies = {} })
 
     // 행 버튼 텍스트 리셋
     renderAllRows()
@@ -478,7 +484,7 @@
         </div>` : ''}
         <textarea class="form-textarea" placeholder="계정 설명 (선택)" rows="2"
           oninput="updateRowField(${row.id}, 'desc', this.value)"
-          style="font-size:13px;resize:none;margin-top:10px;">${row.desc}</textarea>
+          style="font-size:13px;resize:none;margin-top:10px;">${row.desc.replaceAll('&','&amp;').replaceAll('<','&lt;')}</textarea>
       </div>
     `
   }
@@ -639,14 +645,12 @@
   async function submitAll() {
     if (!selectedGameId) { alert('게임을 선택해주세요'); return }
     if (!selectedServerId) { alert('서버를 선택해주세요'); return }
-    const kakao = document.getElementById('kakao-input').value.trim()
-    if (!kakao) { alert('카카오 오픈채팅 링크를 입력해주세요'); return }
 
     // 유효성 검사
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]
       const price = Number(row.price)
-      if (!price || price <= 0) { alert(`계정 ${i + 1}: 판매가격을 입력해주세요`); return }
+      if (!Number.isSafeInteger(price) || price <= 0 || price > 999999999) { alert(`계정 ${i + 1}: 판매가격을 입력해주세요`); return }
     }
 
     const btn = document.getElementById('submit-btn')
@@ -656,40 +660,14 @@
       const authUser = await requireAuth()
       if (!authUser) { btn.disabled = false; btn.textContent = '전체 등록하기'; return }
 
-      let successCount = 0
-      for (const row of rows) {
-        const now = new Date().toISOString()
-        const listingId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
-        const { data: listing, error } = await db.from('Listing').insert({
-          id: listingId,
-          userId: authUser.id,
-          gameId: selectedGameId,
-          serverId: selectedServerId,
-          price: Number(row.price),
-          description: row.desc || null,
-          kakaoOpenChatUrl: kakao,
-          status: 'active',
-          viewCount: 0,
-          createdAt: now,
-          updatedAt: now,
-        }).select().single()
-        if (error) throw error
-
-        if (Object.keys(row.chars).length > 0) {
-          await db.from('ListingCharacter').insert(
-            Object.values(row.chars).map(({ char: c, count }) => ({ listingId: listing.id, characterId: c.id, count }))
-          )
-        }
-        if (row.currencies && Object.keys(row.currencies).length > 0) {
-          await db.from('ListingCurrency').insert(
-            Object.values(row.currencies).map(({ currency: c, amount }) => ({ listingId: listing.id, currencyId: c.id, amount }))
-          )
-        }
-        successCount++
-        btn.textContent = `등록 중... (${successCount}/${rows.length})`
-      }
-
-      alert(`${successCount}개 판매글이 등록됐어요!`)
+      const posts=rows.map(row=>({
+        game:selectedGameId,server:selectedServerId,price:Number(row.price),description:row.desc||null,
+        chars:Object.values(row.chars).map(({char:c,count})=>({id:c.id,count})),
+        currencies:Object.values(row.currencies||{}).map(({currency:c,amount})=>({id:c.id,amount}))
+      }))
+      const {data:ids,error}=await db.rpc('rl_publish',{p_posts:posts})
+      if(error)throw error
+      alert(`${ids.length}개 판매글이 등록됐어요!`)
       window.location.href = '/mypage/'
     } catch (e) {
       console.error(e)

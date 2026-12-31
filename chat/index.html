@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>거래 채팅 · 리세리스트</title>
+<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/chat/chat.css">
+</head>
+<body>
+<div id="navbar"></div>
+<main>
+<aside>
+<header><h1 id="listTitle">채팅</h1><button id="push">알림 설정</button><a href="/trade/">거래소 ↗</a></header>
+<div id="filters"><button data-mode="all" class="selected">전체</button><button data-mode="buy">구매</button><button data-mode="sell">판매</button><button data-mode="unread">안 읽음</button></div>
+<div id="chats">대화를 불러오고 있어요.</div>
+</aside>
+<section id="empty"><strong>판매계정에서 채팅을 시작하세요</strong><p>문의부터 인수 확인까지 채팅방에서 진행할 수 있어요.</p><a href="/trade/">거래소 둘러보기 →</a></section>
+<section id="room" hidden>
+<header><button id="back" aria-label="채팅 목록">‹</button><b id="nickname"></b><button id="report">신고</button><button id="block">차단</button></header>
+<div id="deal"></div>
+<div id="stream" aria-label="대화 내역"></div>
+<form id="send"><label id="attach" aria-label="사진 첨부">＋<input type="file" id="photo" hidden accept="image/png,image/jpeg,image/webp"></label>
+<input id="text" maxlength="1500" placeholder="메시지 입력" aria-label="메시지" autocomplete="off"><button class="primary">전송</button></form>
+</section>
+</main>
+<div id="notice" role="status" hidden></div>
+<dialog id="popup"><form id="dialogForm"><h2 id="promptTitle"></h2><p id="promptDesc"></p><div id="fields"></div><div class="actions"><button type="button" id="dismiss">닫기</button><button class="primary" id="go">확인</button></div></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/config.js"></script><script src="/chat/chat.js"></script>
+</body></html>

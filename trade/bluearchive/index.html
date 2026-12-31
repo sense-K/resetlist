@@ -105,7 +105,7 @@
   async function updateCount() {
     const { data: game } = await db.from('Game').select('id').eq('slug', GAME_SLUG).single()
     if (!game) return
-    const { count } = await db.from('Listing').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('gameId', game.id)
+    const { count } = await db.from('Listing').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('gameId', game.id)
   }
 
   async function loadFilterChars() {

@@ -1,3 +1,4 @@
+if (!location.pathname.startsWith('/chat')) {
 // ===== Google Tag Manager =====
 (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-N4LHKZKZ');
 document.addEventListener('DOMContentLoaded',function(){var n=document.createElement('noscript');var f=document.createElement('iframe');f.src='https://www.googletagmanager.com/ns.html?id=GTM-N4LHKZKZ';f.height='0';f.width='0';f.style.cssText='display:none;visibility:hidden';n.appendChild(f);document.body.insertBefore(n,document.body.firstChild);});
@@ -7,6 +8,7 @@ document.addEventListener('DOMContentLoaded',function(){var n=document.createEle
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
 gtag('js',new Date());gtag('config','G-SQDKTZQYCW');
 
+}
 // ===== Google AdSense =====
 // 광고는 '읽는 페이지'(도감·시세·거래소 목록)에만 붙인다.
 // 거래 등록·로그인·관리 화면에는 스크립트 자체를 불러오지 않는다 —
@@ -22,7 +24,7 @@ const ADSENSE = {
     bottom:  '2212833973',   // resetlist-하단 — 푸터 바로 위
   },
   // 광고를 일절 넣지 않는 경로 (앞부분 일치)
-  deny: ['/trade/register', '/trade/bulk', '/auth', '/admin', '/review', '/mypage'],
+  deny: ['/chat','/trade/register', '/trade/bulk', '/auth', '/admin', '/review', '/mypage'],
 }
 
 function adsAllowed() {
@@ -170,6 +172,7 @@ function renderNavbar(activePage = '') {
           </div>
           <a href="/contact/" class="muted">문의하기</a>
         </div>
+        <a href="/chat/" style="display:flex;align-items:center;gap:5px;white-space:nowrap;color:#603ad7;margin-left:auto;font-weight:700;font-size:14px;text-decoration:none">채팅 <span id="rl-count" hidden style="border-radius:14px;padding:2px 6px;background:#643dea;color:#fff;font-size:11px"></span></a>
         <div class="navbar-actions" id="navbar-actions">
           <a href="/auth/" class="login-btn">로그인</a>
         </div>
@@ -263,6 +266,7 @@ async function initNavbarAuth() {
   const mobileEl = document.getElementById('mobile-menu-actions')
   if (!el) return
   if (session?.user) {
+    startChatCount(session.user.id)
     let { data: user } = await db.from('User').select('nickname, username').eq('id', session.user.id).maybeSingle()
     if (!user) {
       const meta = session.user.user_metadata
@@ -270,11 +274,11 @@ async function initNavbarAuth() {
       await db.from('User').insert({ id: session.user.id, nickname, isPhoneVerified: false, createdAt: new Date().toISOString() })
       user = { nickname, username: null }
     }
-    const nickname = user?.nickname ?? '사용자'
-    const shopPath = user?.username ? `/shop/${user.username}` : '/mypage/'
+    const nickname = String(user?.nickname ?? '사용자').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    const shopPath = user?.username ? `/shop/${encodeURIComponent(user.username)}` : '/mypage/'
     // 운영자 계정에만 관리자 페이지 진입 버튼 노출
     const isAdminUser = session.user.email === ADMIN_EMAIL
-    const adminLink = isAdminUser ? `<a href="/admin/" class="nav-admin-btn">⚙ 관리자</a>` : ''
+    const adminLink = isAdminUser ? `<a href="/admin/" class="nav-admin-btn">⚙ 관리자</a> <a href="/chat/reports">거래 신고</a>` : ''
     el.innerHTML = `
       <a href="${shopPath}" style="font-size:13px;color:#888;font-weight:600;">${nickname}</a>
       ${adminLink}
@@ -283,7 +287,7 @@ async function initNavbarAuth() {
     if (mobileEl) {
       mobileEl.innerHTML = `
         <a href="${shopPath}" class="btn btn-primary" style="text-align:center;">내 상점 (${nickname})</a>
-        ${isAdminUser ? `<a href="/admin/" class="btn btn-outline" style="text-align:center;">⚙ 관리자 페이지</a>` : ''}
+        ${isAdminUser ? `<a href="/admin/" class="btn btn-outline" style="text-align:center;">⚙ 관리자 페이지</a><a href="/chat/reports">거래 신고</a>` : ''}
         <button class="mobile-logout-btn" onclick="authSignOut()">로그아웃</button>
       `
     }
@@ -291,6 +295,13 @@ async function initNavbarAuth() {
 }
 
 async function authSignOut() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration('/chat/')
+    if (reg?.scope === location.origin + '/chat/') {
+      const sub = await reg.pushManager?.getSubscription()
+      if (sub) await sub.unsubscribe()
+    }
+  } catch {}
   await db.auth.signOut()
   window.location.reload()
 }
@@ -635,3 +646,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('footer')
   if (el) el.innerHTML = renderFooter()
 })
+
+function startChatCount(id) {
+  const el=document.getElementById('rl-count')
+  if(!el)return
+  async function refresh(){
+    if(document.hidden)return
+    const {data}=await db.from('rl_pulse').select('unread').eq('owner_id',id).gt('unread',0)
+    const n=(data||[]).reduce((sum,x)=>sum+x.unread,0)
+    el.hidden=!n;el.textContent=n>99?'99+':String(n)
+  }
+  refresh()
+  db.channel('rl-count').on('postgres_changes',{event:'*',schema:'public',table:'rl_pulse',filter:'owner_id=eq.'+id},refresh).subscribe()
+  document.addEventListener('visibilitychange',refresh)
+  setInterval(refresh,60000)
+}

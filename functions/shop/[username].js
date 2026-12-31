@@ -589,6 +589,8 @@ export async function onRequest({ params }) {
   let mgrStaleSellerConfirmedIds = new Set()
   let mgrStaleTradingIds = new Set()
   let mgrBumpedAt = {}   // listingId → bumpedAt (끌올 쿨다운 판정)
+  let mgrThreads=[]
+  let mgrChatLocked = new Set()
   let mgrAutoCompleted = {}   // listingId → autoCompletedAt (거래중 7일 경과 자동 완료, 되돌리기 대상)
 
   async function mgrInit() {
@@ -604,6 +606,8 @@ export async function onRequest({ params }) {
       if (!me || (me.username || '').toLowerCase() !== PAGE_USERNAME) return // 남의 상점을 구경 중
 
       mgrCurrentUserId = authUser.id
+      const {data:threads}=await db.rpc('rl_inbox')
+      mgrThreads=(threads||[]).filter(r=>!['chat','done','cancelled'].includes(r.stage))
       document.body.classList.add('is-owner-view')
 
       await mgrLoadData(authUser, me)
@@ -616,7 +620,7 @@ export async function onRequest({ params }) {
     try {
       const { data: listings } = await db
         .from('Listing')
-        .select(\`id, price, status, createdAt, bumpedAt, autoCompletedAt,
+        .select(\`id, price, status, createdAt, bumpedAt, autoCompletedAt, chatLocked,
           game:Game(nameKo, emoji, imageUrl, artImageUrl),
           characters:ListingCharacter(character:Character(nameKo))\`)
         .eq('userId', authUser.id)
@@ -630,9 +634,10 @@ export async function onRequest({ params }) {
       mgrAutoCompleted = {}
       ;(listings ?? []).forEach(l => { if (l.status === 'sold' && l.autoCompletedAt) mgrAutoCompleted[l.id] = l.autoCompletedAt })
 
+      mgrChatLocked = new Set((listings??[]).filter(l=>l.chatLocked).map(l=>l.id))
       // trading/seller_confirmed인데 실제 활성 Trade 없는 경우 보정
       const tradingOrConfirmedIds = (listings ?? [])
-        .filter(l => l.status === 'trading' || l.status === 'seller_confirmed').map(l => l.id)
+        .filter(l => !l.chatLocked && (l.status === 'trading' || l.status === 'seller_confirmed')).map(l => l.id)
       mgrStaleSellerConfirmedIds = new Set()
       mgrStaleTradingIds = new Set()
       if (tradingOrConfirmedIds.length > 0) {
@@ -657,7 +662,7 @@ export async function onRequest({ params }) {
 
       const { data: myTrades } = await db
         .from('Trade')
-        .select(\`id, type, status, createdAt, sellerId,
+        .select(\`id, type, status, createdAt, sellerId, dealPrice,
           listing:Listing(id, price, status,
             game:Game(nameKo, emoji, imageUrl, artImageUrl),
             characters:ListingCharacter(character:Character(nameKo)))\`)
@@ -716,7 +721,7 @@ export async function onRequest({ params }) {
     const activeN = listings.filter(l => mgrGetEffectiveStatus(l) === 'active').length
     const tradingN = listings.filter(l => ['trading', 'seller_confirmed'].includes(mgrGetEffectiveStatus(l))).length
     const soldN = listings.filter(l => mgrGetEffectiveStatus(l) === 'sold').length
-    const buyingN = myTrades.filter(t => t.status === 'active' || t.status === 'seller_confirmed').length
+    const buyingN = mgrThreads.filter(r=>r.buyer===mgrCurrentUserId&&r.stage!=='offer').length + myTrades.filter(t => t.status === 'active' || t.status === 'seller_confirmed').length
 
     document.getElementById('shop-summary-strip').innerHTML = \`
       <div class="shop-summary-card"><div class="shop-summary-num">\${activeN}</div><div class="shop-summary-label">판매중</div></div>
@@ -730,7 +735,10 @@ export async function onRequest({ params }) {
   function mgrRenderActionSection(sellActionTrades, buyActionTrades, nickMap) {
     const section = document.getElementById('shop-action-section')
     const grid = document.getElementById('shop-action-grid')
-    const cards = []
+    const cards = mgrThreads.map(r=>{
+      const state=({offer:'제안 검토',reserved:'예약 중',waiting:'입금 대기',sent:'구매자 송금 신고',delivered:'인수 대기',hold:'거래 보류'})[r.stage]
+      return '<div class="shop-action-card"><div class="shop-action-main"><b>'+(r.buyer===mgrCurrentUserId?'구매':'판매')+' · '+state+'</b><div>'+mgrEscapeHtml(r.title)+' · '+formatPrice(r.amount)+'</div><div>'+mgrEscapeHtml(r.nickname||'상대방')+'</div></div><a class="shop-action-btn primary" href="/chat/?id='+encodeURIComponent(r.id)+'">채팅 열기</a></div>'
+    })
 
     // 거래중 7일이 지나 시스템이 자동으로 판매완료 처리한 글 — 판매자가 확인하고 되돌릴 수 있다
     Object.keys(mgrAutoCompleted).forEach(id => {
@@ -803,7 +811,7 @@ export async function onRequest({ params }) {
     document.querySelectorAll('.shop-card').forEach(card => {
       const id = card.getAttribute('data-id')
       const status = card.getAttribute('data-status')
-      if (!id) return
+      if (!id || mgrChatLocked.has(id)) return
       if (status === 'sold') {
         // 자동 완료된 글에만 '판매중으로 전환' 을 카드에도 붙인다 (사람이 직접 완료한 글은 그대로)
         if (!mgrAutoCompleted[id]) return
@@ -845,7 +853,7 @@ export async function onRequest({ params }) {
         \${gameImg ? \`<img class="my-listing-thumb" src="\${gameImg}" alt="\${gameName}">\` : \`<div class="my-listing-thumb-placeholder">\${gameEmoji}</div>\`}
         <div class="my-listing-info">
           <div class="my-listing-game">\${gameName}</div>
-          <div class="my-listing-price">\${formatPrice(l.price)}</div>
+          <div class="my-listing-price">\${formatPrice(t.dealPrice ?? l.price)}</div>
           <div class="my-listing-chars">\${chars.length > 0 ? chars.join(', ') : '캐릭터 없음'}</div>
         </div>
         <div class="my-listing-meta">
@@ -1228,8 +1236,7 @@ export async function onRequest({ params }) {
   }
 
   async function mgrLogout() {
-    await db.auth.signOut()
-    window.location.href = '/'
+    await authSignOut()
   }
 
   mgrInit()
