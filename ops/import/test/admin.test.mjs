@@ -320,6 +320,25 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await list.filter({ hasText: '우마무스메' }).click()
     assert.match(await guide.innerText(), /다음 자동 수집/)
     assert.equal(await page.locator('#catalog-guide [data-action=sync]').count(), 0)
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (s) => (window.testReport = s) },
+      }),
+    )
+    await page.locator('[data-action=report]').click()
+    assert.match(await page.evaluate(() => window.testReport), /우마무스메/)
+    assert.doesNotMatch(await page.evaluate(() => window.testReport), /https|서버에서 응답하지 않음/)
+    await db.exec(
+      `update "CharacterSync" set result='{"recovery":{"reason":"network","state":"retry"},"error":"HTTP 503"}' where game_id='umamusume' and kind='character'`,
+    )
+    await page.evaluate(() => catalog.refresh())
+    assert.match(await guide.innerText(), /직접 재시도할 필요가 없어요/)
+    assert.equal(await page.locator('#catalog-guide button').count(), 0)
+    await db.exec(
+      `update "CharacterSync" set result='{"recovery":{"state":"inspect","reason":"source"},"error":"도감 형식 변경"}' where game_id='umamusume' and kind='character'`,
+    )
+    await page.evaluate(() => catalog.refresh())
+    assert.match(await guide.innerText(), /도감 형식/)
     await filter('all').click()
     await list.filter({ hasText: '니케' }).click()
     assert.match(await guide.innerText(), /3건/)

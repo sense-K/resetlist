@@ -59,7 +59,9 @@ const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 
 export async function fetchCharacters({ existing = [],detail } = {}) {
   const url = await findDataJs()
-  const js = await (await fetch(url, { headers: H })).text()
+  const source = await fetch(url, { headers: H })
+  if (!source.ok) throw Error('카카오 도감 HTTP ' + source.status)
+  const js = await source.text()
   const list = extractCharacters(js).filter(c => c?.name && c?.eng)
   console.log(`  카카오 ${list.length}명 (${url.split('/').pop()})`)
 
@@ -98,6 +100,7 @@ export async function fetchCharacters({ existing = [],detail } = {}) {
     const take = (t, d) => {
       const im = {
         thumb: d?.thumb_img ?? d?.sns_icon ?? null,
+        backup: d?.sns_icon ?? d?.detail_img_pc ?? null,
         header: d?.sns_header ?? d?.detail_img_pc ?? d?.thumb_img ?? null,
       }
       if (!im.thumb) return false
@@ -129,6 +132,7 @@ export async function fetchCharacters({ existing = [],detail } = {}) {
       tier: '우마무스메',                  // 등록 화면에서 서포트 카드와 갈리는 그룹 이름
       slug: slugify(c.eng),
       imageUrl: im.thumb || null,
+      imageBackup: im.backup || null,
       metadata: {
         fullImageUrl: im.header || null,
         cv: c.cv || null, birthday: c.birth || null, height: c.height || null,

@@ -30,12 +30,13 @@ create or replace function rl.catalog_finish(r uuid,snap text,answer jsonb) retu
 language plpgsql set search_path=pg_catalog,public as $$
 declare s public."CharacterSync"; slug0 text; changes jsonb; res jsonb; fields jsonb;
  msg text; source_list text[]; enabled_now boolean; n integer; i record; note text;
+ reason text; retry_delay interval; next_request text; retries integer;
 begin
  select * into s from public."CharacterSync" where revision=r for update;
  if not found then return 'cancelled'; end if;
  select slug into slug0 from public."Game" where id=s.game_id for share;
  msg:=left(answer->>'error',180);
- if msg is null and md5(rl.catalog_payload(r)::text) is distinct from snap then
+ if md5(rl.catalog_payload(r)::text) is distinct from snap then
    update public."CharacterSync" set lease_until=null,revision=gen_random_uuid() where revision=r;
    return 'changed';
  end if;
@@ -86,20 +87,56 @@ begin
  delete from rl.catalog_batch where revision=r;
  n:=case when msg is null then 0 else s.failures+1 end;
  enabled_now:=msg is null and res->>'mode'='apply';
- update public."CharacterSync" set enabled=enabled or enabled_now,request=null,lease_until=null,
+ -- Only the DB controls the retry budget. A failed approval is never replayed:
+ -- refresh its preview and require the operator to approve the fresh token.
+ if msg is not null then
+   reason:=case
+     when msg like '수집기 저장 오류%' then 'storage'
+     when msg like '수집기 HTTP 40%' and msg not like '%408' then 'config'
+     when msg like '수집기 HTTP %' then 'network'
+     when answer->>'fault' in ('source','network','config','unknown') then answer->>'fault'
+     when msg='수집 분할 한도 초과' then 'source' else 'unknown' end;
+   retries:=n;
+   if reason in ('network','unknown') and n<=2 then
+     retry_delay:=case when n=1 then interval '5 minutes' else interval '30 minutes' end;
+     next_request:=case when s.request='apply' then 'preview' else s.request end;
+   end if;
+ elsif coalesce((res->>'imageFailures')::int,0)>0 then
+   reason:='images';
+   retries:=case when s.result#>>'{recovery,reason}'='images'
+      then coalesce((s.result#>>'{recovery,attempt}')::int,0)+1 else 1 end;
+   -- Do not replace a valid preview while an operator is reviewing it.
+   if retries=1 and (s.enabled or enabled_now or
+      (res->>'mode'='preview' and res->>'token' is null)) then
+     retry_delay:=interval '30 minutes';
+     next_request:=case when res->>'mode'='preview' then 'preview' when s.request='audit' then 'audit' end;
+   end if;
+   -- An interrupted audit is not a clean bill of health. Check it on the next
+   -- scheduled sync even after the short retry budget is exhausted.
+   if res->>'mode' in ('sync','audit') then res:=res||jsonb_build_object('audited',null);end if;
+ end if;
+ if reason is not null then
+   res:=res||jsonb_build_object('recovery',jsonb_build_object(
+     'reason',reason,'attempt',retries,'state',case when retry_delay is not null then 'retry' else 'inspect' end));
+   note:=case when retry_delay is not null then '자동 재시도 예정' else '수집기 점검 필요' end;
+ elsif s.result ? 'recovery' or s.failures>0 then
+   res:=res||jsonb_build_object('recovered',true);
+ end if;
+ update public."CharacterSync" set enabled=enabled or enabled_now,request=next_request,lease_until=null,
   revision=gen_random_uuid(), approved_sources=case when enabled_now then source_list else approved_sources end,
   approved_slug=case when enabled_now then slug0 else approved_slug end,
   failures=n,notice=note,result=res,checked=now(),sources=source_list,
   changed=case when msg is null and fingerprint is distinct from answer->>'fingerprint' then now() else changed end,
   fingerprint=coalesce(answer->>'fingerprint',fingerprint),
-  due=case when n=1 then now()+interval '30 minutes' else
+  due=case when retry_delay is not null then now()+retry_delay else
    (date_trunc('day',now() at time zone 'UTC'+interval '4 hours')+interval '20 hours') at time zone 'UTC' end
  where revision=r;
  insert into public."ImportLog"(id,"ranAt",game,added,updated,error,detail)
  values(gen_random_uuid()::text,now(),slug0||case when s.kind='support' then '-support' else '' end,
  coalesce(jsonb_array_length(res->'added'),0),coalesce((res->>'updated')::int,0),msg,
  jsonb_build_object('mode',res->'mode','added',coalesce(res->'added','[]'),'missing',coalesce(res->'missing','[]'),
- 'deferred',array(select t->>'name' from jsonb_array_elements(res->'held') t),'notice',note));
+ 'deferred',array(select t->>'name' from jsonb_array_elements(res->'held') t),'notice',note,
+ 'recovery',res->'recovery','recovered',res->'recovered'));
  return case when msg is null then 'ok' else 'failed' end;
 end$$;
 
@@ -216,7 +253,7 @@ begin
    select jsonb_build_object('op','radar','games',coalesce(jsonb_agg(jsonb_build_object('nameKo',"nameKo",'nameEn',"nameEn")),'[]')) into payload from public."Game";
  elsif cfg.live then
    select revision into r from public."CharacterSync"
-   where (request is not null or (enabled and due<=now())) and (lease_until is null or lease_until<now())
+   where (request is not null or enabled) and due<=now() and (lease_until is null or lease_until<now())
    order by request nulls last,due,game_id,kind limit 1 for update skip locked;
    if not found then return; end if;
    payload:=rl.catalog_payload(r);

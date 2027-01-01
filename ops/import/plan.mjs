@@ -76,7 +76,7 @@ export async function plan({
   audit = false,
   manual = false,
   read = portrait,
-  digest = bytes => createHash('sha256').update(bytes).digest('hex'),
+  digest = (bytes) => createHash('sha256').update(bytes).digest('hex'),
   now = Date.now(),
 }) {
   if (!rows.length || rows.length > 3000) throw Error('수집 수량 이상 ' + rows.length)
@@ -91,7 +91,14 @@ export async function plan({
   const keys = [sid, name, (c) => c.slug, english]
   const maps = keys.map((key) => index(existing, key)),
     incoming = keys.map((key) => index(rows, key))
-  const hold = (c, reason) => held.push({ name: printable(c.nameKo || c.nameEn), reason })
+  const hold = (c, reason, matches = []) => {
+    const existingNames = [...new Set(matches.filter(Boolean).map((m) => printable(m.nameKo)))].slice(0, 3)
+    held.push({
+      name: printable(c.nameKo || c.nameEn),
+      reason,
+      ...(existingNames.length ? { existingNames } : {}),
+    })
+  }
   const jobs = []
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10)
   for (const row of rows) {
@@ -135,16 +142,19 @@ export async function plan({
       .map((v, i) => (v ? maps[i].get(v) : undefined))
       .filter((h) => h !== undefined)
     if (hits.includes(false) || new Set(hits).size > 1) {
-      hold(c, '기존 데이터 충돌')
+      hold(c, '기존 데이터 충돌', hits)
       continue
     }
     const hit = hits[0]
     if (!hit && values[3] && maps[3].has(values[3])) {
-      hold(c, '영문명 일치 · 중복 확인')
+      hold(c, '영문명 일치 · 중복 확인', [maps[3].get(values[3])])
       continue
     }
-    if (hit && (matched.has(hit.id) || name(hit) !== name(c) || (sid(hit) && sid(c) && sid(hit) !== sid(c)))) {
-      hold(c, '이름 또는 식별자 불일치')
+    if (
+      hit &&
+      (matched.has(hit.id) || name(hit) !== name(c) || (sid(hit) && sid(c) && sid(hit) !== sid(c)))
+    ) {
+      hold(c, '이름 또는 식별자 불일치', [hit])
       continue
     }
     if (hit) matched.add(hit.id)
@@ -158,7 +168,12 @@ export async function plan({
   const fresh = jobs.filter((j) => !j.hit).length
   if (!manual && existing.length >= 20 && (rows.length < existing.length * 0.7 || fresh > rows.length * 0.3))
     throw Error(
-      '목록 급감 또는 신규 30% 초과 · 원본 ' + rows.length + ' / 기존 ' + existing.length + ' / 신규 ' + fresh,
+      '목록 급감 또는 신규 30% 초과 · 원본 ' +
+        rows.length +
+        ' / 기존 ' +
+        existing.length +
+        ' / 신규 ' +
+        fresh,
     )
   if (audit)
     for (const hit of existing)
@@ -190,7 +205,7 @@ export async function plan({
       let broken = !hit?.imageUrl
       if (!broken)
         try {
-          await read(hit.imageUrl,true)
+          await read(hit.imageUrl, true)
         } catch {
           broken = true
         }

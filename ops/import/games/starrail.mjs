@@ -44,6 +44,7 @@ export async function fetchCharacters() {
         element: ELEM_KO[c.element] || null,
         weaponType: PATH_KO[c.path] || null,       // 운명의 길을 weaponType 컬럼에 (기존 규칙)
         imageUrl: c.preview ? `${CDN}/${c.preview}` : null,
+        imageBackup: c.icon ? `${CDN}/${c.icon}` : null,
       }
     })
 }

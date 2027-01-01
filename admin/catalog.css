@@ -100,3 +100,4 @@
   #catalog-decisions button>span:last-child {padding:9px 10px;font-size:12px}
   #catalog-panel[data-view=one] .catalog-heading {flex-wrap:wrap}
 }
+#catalog-report {width:100%;min-height:10em;padding:12px;border:1px solid #cad8f5;border-radius:10px;font:inherit;font-size:13px}

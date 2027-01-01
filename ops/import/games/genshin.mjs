@@ -47,6 +47,8 @@ export async function fetchCharacters({detail}={}) {
     const results = await Promise.all(batch.map(name=>detail ? detail(name,()=>fetchOne(name)) : fetchOne(name)))
     for (const { name, kr, en } of results) {
       if (!kr?.name) { failed.push(name); continue }
+      const portraits = [...new Set([kr.images?.cover1, kr.images?.cover2, kr.images?.['hoyolab-avatar'],
+        kr.images?.hoyowiki_icon, kr.images?.mihoyo_icon].filter(Boolean))]
       out.push({
         nameKo: kr.name,
         nameEn: en?.name || null,
@@ -54,8 +56,8 @@ export async function fetchCharacters({detail}={}) {
         element: kr.elementText ?? null,
         weaponType: kr.weaponText ?? null,
         region: kr.region || null,
-        imageUrl: kr.images?.cover1 ?? kr.images?.cover2 ?? kr.images?.['hoyolab-avatar']
-               ?? kr.images?.hoyowiki_icon ?? kr.images?.mihoyo_icon ?? null,
+        imageUrl: portraits[0] || null,
+        imageBackup: portraits[1] || null,
         slug: slugify(en?.name || kr.name),
       })
     }

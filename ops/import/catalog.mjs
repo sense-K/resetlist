@@ -170,6 +170,14 @@ export function feed(data, url) {
     .filter((c) => c && c.released !== false && c.playable !== false)
     .map((c) => {
       const img = c.imageUrl || c.portrait || c.icon || c.image
+      const backup = [c.imageBackup, c.portrait, c.icon, c.image].find(
+        (v) => typeof v === 'string' && v && v !== img,
+      )
+      let imageBackup
+      if (backup)
+        try {
+          imageBackup = resolveImage(backup, url)
+        } catch {}
       return {
         sourceId: c.id ?? c.code,
         slug: c.slug,
@@ -181,6 +189,7 @@ export function feed(data, url) {
         weaponType: c.weaponType,
         releasedAt: c.releasedAt,
         imageUrl: resolveImage(img, url),
+        imageBackup,
       }
     })
 }
@@ -293,6 +302,7 @@ export async function collect(game, existing, sources = [], preview = false, opt
     .sort((a, b) => b.rows.length - a.rows.length)[0]
   if (best) return { rows: best.rows, source: best.url, discovered: true, evidence: evidence(pages) }
   const choices = sources.length ? sources : await discover(game)
+  let unavailable = false
   for (const source of choices) {
     try {
       const text = await read(source, 8e6)
@@ -304,13 +314,17 @@ export async function collect(game, existing, sources = [], preview = false, opt
           rows,
           source,
           discovered: !sources.length,
+          fallback: !!sources.length && source !== sources[0],
           evidence: evidence([
             ...pages,
             { rows, label: html ? '도감 페이지' : '도감 데이터', url: source, status: '확인' },
           ]),
         }
-    } catch {}
+    } catch (e) {
+      if (/timeout|network|fetch failed|connection|HTTP (408|429|5\d\d)/i.test(e.message)) unavailable = true
+    }
   }
+  if (unavailable) throw Error('도감 서버 일시 오류')
   throw Error(
     '공식 사이트·위키·공략에서 한국어 이름과 이미지가 있는 목록을 못 찾았어요. 도감 주소를 지정하거나 직접 등록하세요',
   )

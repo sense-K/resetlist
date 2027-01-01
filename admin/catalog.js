@@ -65,22 +65,36 @@ const catalog = (() => {
     ok: '정상',
     off: '수동',
   }
+  const retrying = (p) => p?.result.recovery?.state === 'retry' && (p.enabled || !!p.request) && !stalled(p)
+  const diagnostics = {
+    network: '외부 서버가 응답하지 않거나 요청을 제한했어요.',
+    images: '일부 캐릭터 이미지를 확인하지 못했어요.',
+    source: '도감 형식이나 캐릭터 목록을 확인해야 해요.',
+    config: '도감 주소나 수집기 연결 설정을 확인해야 해요.',
+    storage: '수집 결과를 저장하지 못했어요.',
+    unknown: '수집을 끝내지 못했어요.',
+  }
+  const diagnostic = (p) => diagnostics[p.result.recovery?.reason] || diagnostics.unknown
   const busyNow = (p) => !!p?.request || Date.parse(p?.lease_until) > Date.now()
   const category = (p) => {
     if (!p) return 'off'
     if (stalled(p)) return 'error'
-    if (busyNow(p)) return 'running'
+    if (busyNow(p) || retrying(p)) return 'running'
     const r = p.result
+    if (r.recovery?.state === 'retry') return 'off'
     if (r.error) return 'error'
     if (r.mode === 'preview' && r.token) return 'approve'
+    if (r.recovery?.state === 'inspect') return 'error'
     if (r.held?.length || r.stale || r.mode === 'preview') return 'hold'
     return p.enabled ? 'ok' : 'off'
   }
   const status = (p) => {
     if (!p) return '미설정'
     if (stalled(p)) return '실행 지연'
+    if (retrying(p)) return '자동 복구 중'
     if (busyNow(p)) return Date.parse(p.lease_until) > Date.now() ? '처리 중' : '대기 중'
-    if (p.result.error) return '수집 실패'
+    if (category(p) === 'error') return '점검 필요'
+    if (category(p) === 'ok' && p.result.recovered) return '복구 완료'
     if (category(p) === 'hold')
       return p.result.held?.length
         ? '보류 ' + p.result.held.length
@@ -167,7 +181,7 @@ const catalog = (() => {
     return first.name + ' · ' + label
   }
   function decision({ game, p, kind, id }) {
-    if (busyNow(p)) return
+    if (busyNow(p) || retrying(p)) return
     if (kind === 'approve') {
       const candidates = p.result.candidates || []
       if (candidates.length === 1) {
@@ -176,7 +190,7 @@ const catalog = (() => {
       }
       return candidates.length ? '등록 후보 ' + candidates.length + '건 검토' : '자동 수집 승인 여부 결정'
     }
-    if (!game.isActive && id.endsWith('/character')) return '비공개 거래소 설정 이어가기'
+    if (!game.isActive && id.endsWith('/character') && kind !== 'error') return '비공개 거래소 설정 이어가기'
     const items = needsReview(p)
     if (items.length) return reviewLabel(items)
   }
@@ -330,7 +344,10 @@ const catalog = (() => {
     failed = !!error
     listGames(focus, true)
     if (el('section-radar').classList.contains('active')) radar.render()
-    if (profiles.some(busyNow)) timer = setTimeout(() => refresh(), radar.connected ? 10000 : 60000)
+    if (profiles.some((p) => busyNow(p) || retrying(p))) {
+      const pending = profiles.some((p) => busyNow(p) && (!retrying(p) || Date.parse(p.due) <= Date.now()))
+      timer = setTimeout(() => refresh(), pending && radar.connected ? 10000 : 60000)
+    }
   }
   function open(id) {
     listGames(id + '/character')
@@ -360,6 +377,17 @@ const catalog = (() => {
       n = r.candidates?.length || 0
     const guide = (title, help, actions = '') =>
       '<strong>' + title + '</strong><p>' + help + '</p><div class="catalog-row">' + actions + '</div>'
+    if (retrying(p))
+      return guide(
+        r.recovery.reason === 'images' ? '이미지를 다시 확인할 예정이에요' : '자동으로 다시 시도해요',
+        diagnostic(p) +
+          ' ' +
+          (Date.parse(p.due) > Date.now()
+            ? stamp(p.due) + '부터 순서대로 다시 확인해요.'
+            : '수집 순서를 기다리고 있어요.') +
+          ' 직접 재시도할 필요가 없어요.',
+        p.request ? button('pause', '재시도 중지') : '',
+      )
     if (busyNow(p))
       return guide(
         stalled(p)
@@ -385,27 +413,31 @@ const catalog = (() => {
           (!game.isActive ? ' 거래소는 따로 공개해야 해요.' : ''),
         button('apply', n ? '후보 ' + n + '건 승인 및 등록' : '자동 갱신 승인', true),
       )
-    if (kind === 'error' && p.enabled)
+    if (kind === 'error' && !(panel.dataset.view === 'one' && !r.error && needsReview(p).length)) {
+      const help = stalled(p) ? '수집이 지연되고 있어요.' : diagnostic(p)
       return guide(
-        stalled(p) ? '수집이 지연되고 있어요' : '수집이 완료되지 않았어요',
-        p.due && Date.parse(p.due) > Date.now()
-          ? '기존 목록은 유지돼요. 다음 자동 수집은 ' + stamp(p.due) + ' 예정이에요.'
-          : '기존 목록은 유지돼요. 반복해서 실패하면 수집기를 점검해야 해요.',
+        '수집기 점검이 필요해요',
+        help +
+          ' 기존 캐릭터는 유지돼요. 오류 보고서를 복사해 수정을 요청하세요.' +
+          (p.enabled && Date.parse(p.due) > Date.now()
+            ? ' 다음 자동 수집은 ' + stamp(p.due) + ' 예정이에요.'
+            : ''),
+        button('report', '오류 보고서 복사', true),
       )
-    if (kind === 'error')
-      return guide(
-        '캐릭터를 찾지 못했어요',
-        '직접 등록하거나 도감 주소를 지정할 수 있어요. 같은 오류가 반복되면 수집기 점검이 필요해요.',
-      )
+    }
     if (panel.dataset.view === 'one' && needsReview(p).length) {
       const items = needsReview(p)
       const names = items.map((h) => esc(h.name)).join(', ')
+      const comparisons = items
+        .filter((h) => h.existingNames?.length)
+        .map((h) => '수집한 이름 ' + esc(h.name) + ' / 등록된 이름 ' + esc(h.existingNames.join(', ')))
+        .join('<br>')
       const guidance = items.every((h) => /이름|한국어|표기|중복|일치|충돌/.test(h.reason))
         ? '등록 목록에서 같은 캐릭터가 있는지 확인하세요. 없을 때만 공식 한국어 이름으로 추가하세요.'
         : '공식 도감과 등록 목록을 비교해 주세요. 정보가 확실하지 않으면 보류해 두세요.'
       return guide(
         esc(reviewLabel(items)),
-        (items.length > 1 ? names + '<br>' : '') + guidance,
+        (items.length > 1 ? names + '<br>' : '') + (comparisons ? comparisons + '<br>' : '') + guidance,
         button('manual', '등록 목록 확인', true),
       )
     }
@@ -445,7 +477,7 @@ const catalog = (() => {
       )
     if (p?.enabled)
       return guide(
-        '지금은 할 일이 없어요',
+        r.recovered ? '자동 복구를 마쳤어요' : '지금은 할 일이 없어요',
         p.due ? '다음 자동 수집은 ' + stamp(p.due) + ' 예정이에요.' : '매일 새 캐릭터가 있는지 확인해요.',
       )
     if (p?.approved_slug === game.slug && p.approved_sources != null)
@@ -491,7 +523,7 @@ const catalog = (() => {
       el('catalog-details').innerHTML = ''
       return
     }
-    const busy = busyNow(p)
+    const busy = busyNow(p) || retrying(p)
     const canResume = !busy && !p?.enabled && p?.approved_slug === game.slug && p?.approved_sources != null
     const candidates = r.candidates || []
     const kind = category(p)
@@ -542,11 +574,11 @@ const catalog = (() => {
         : []),
       ...(!busy ? [['preview', '캐릭터 찾기']] : []),
       ...(canResume ? [['resume', '마지막 승인 도감으로 재개']] : []),
-      ...(!busy && p?.enabled ? [['pause', '자동화 중지']] : []),
+      ...(p?.enabled ? [['pause', '자동화 중지']] : []),
     ])
     const details = el('catalog-details')
     const simple = panel.dataset.view === 'one'
-    const deciding = simple && kind === 'hold' && needsReview(p).length
+    const deciding = simple && !busy && ['hold', 'error'].includes(kind) && !r.error && needsReview(p).length
     const opened = changed ? [] : Array.from(details.querySelectorAll('details[open]'), (d) => d.id)
     const heldItems = Array.from(
       reasons,
@@ -568,6 +600,7 @@ const catalog = (() => {
       <p class="catalog-meta">${p?.enabled ? '자동 수집 켜짐' : '자동 수집 꺼짐'}${p?.checked ? ' · 최근 확인 ' + stamp(p.checked) : ''}</p>
       ${!busy && !game.isActive && !review ? '<div class="catalog-next" id="catalog-next">등록한 캐릭터 확인 중…</div>' : ''}
       <div class="catalog-next" data-kind="${kind}" id="catalog-guide">${guide}</div>
+      ${kind === 'error' ? '<textarea id="catalog-report" readonly hidden aria-label="복사용 오류 보고서"></textarea>' : ''}
       ${r.error && !busy ? '<details class="catalog-warn" id="catalog-error"><summary>실패 원인 보기</summary>' + esc(r.error) + '</details>' : ''}
       ${held.length && !deciding ? (guide.includes('data-action="held"') ? '<div id="catalog-held" hidden>' + list + '</div>' : '<details id="catalog-held"><summary>보류 사유 및 해결 방법 · ' + held.length + '건</summary>' + list + '</details>') : ''}
       ${review && !evidence && r.source ? '<p>출처 ' + esc(origins.get(r.source) || r.source) + '</p>' : ''}
@@ -576,6 +609,8 @@ const catalog = (() => {
       ${
         r.total && !simple
           ? `<details id="catalog-history"><summary>수집 결과${review ? '' : ' · 신규 ' + (r.added?.length || 0) + '건 · 갱신 ' + (r.updated || 0) + '건'}</summary>
+        ${r.repaired ? '<p>이미지 복구 ' + esc(r.repaired) + '건</p>' : ''}
+        ${r.fallback ? '<p>예비 도감에서 수집했어요.</p>' : ''}
         <p>원본 ${esc(r.total)}건 · 검사 전 등록 ${esc(r.existing)}건 · 보류 ${held.length}건</p>
         <p>출처 ${esc(origins.get(r.source) || r.source)} ${r.source === 'trickcal' ? ' · <a href="https://mediate1082.github.io/trickcal-guide/">원문 보기 ↗</a>' : ''}</p>
         ${!review && evidence ? '<details id="catalog-evidence"><summary>출처별 탐색 결과</summary><ul>' + evidence + '</ul></details>' : ''}
@@ -796,6 +831,40 @@ const catalog = (() => {
       reset()
       listGames()
       search.focus()
+      return
+    }
+    if (action === 'report') {
+      // Use allowlisted diagnostics only. Raw exceptions and URLs can contain credentials.
+      const r = p.result
+      const message = [
+        '리세리스트 캐릭터 수집 점검 요청',
+        '게임 ' +
+          games.find((game) => game.id === g).nameKo +
+          ' (' +
+          games.find((game) => game.id === g).slug +
+          ') · ' +
+          (k === 'support' ? '서포트' : '캐릭터'),
+        '작업 ' +
+          (labels[r.mode] || '수집') +
+          ' · 시각 ' +
+          (p.checked ? new Date(p.checked).toISOString() : '기록 없음'),
+        '원인 ' + (stalled(p) ? '실행 지연' : diagnostic(p)),
+        '연속 실패 ' + Number(p.failures || 0) + '회 · 이미지 미확인 ' + Number(r.imageFailures || 0) + '건',
+        '수집 주소 ' +
+          (p.sources.length ? '직접 지정' : '기본 도감') +
+          ' · 자동 수집 ' +
+          (p.enabled ? '켜짐' : '꺼짐'),
+      ].join('\n')
+      const field = el('catalog-report')
+      try {
+        await navigator.clipboard.writeText(message)
+        btn.textContent = '복사 완료'
+      } catch {
+        field.value = message
+        field.hidden = false
+        field.select()
+        btn.textContent = '아래 내용을 복사하세요'
+      }
       return
     }
     if (action === 'held') return revealReasons(btn, el('catalog-held').hidden)

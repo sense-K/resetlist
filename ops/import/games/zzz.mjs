@@ -34,6 +34,7 @@ export async function fetchCharacters() {
       element: ELEM_KO[c.element] || null,
       weaponType: TYPE_KO[c.type] || null,        // 전문분야를 weaponType 컬럼에 (기존 규칙)
       imageUrl: c.icon ? `${IMG}/${String(c.icon).replace('IconRole', 'IconRoleSelect')}.png` : null,
+      imageBackup: c.icon ? `${IMG}/${c.icon}.png` : null,
       slug: slugify(c.en || c.code),
     }))
 }
