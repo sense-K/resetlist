@@ -250,6 +250,24 @@ const setup = () => {
         await p.setViewportSize({ width, height: 960 })
         await p.evaluate(() => document.fonts.ready)
         assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth), name + ' ' + width)
+        if (name === 'seller' || name === 'first') {
+          assert(await p.isVisible('.address'))
+          assert.equal(await p.locator('.mast a[href^="/shop/"],.profile a[href^="/shop/"]').count(), 0)
+          if (name === 'seller') {
+            assert.equal(await p.locator('main a[href^="/shop/"]').count(), 1)
+            assert(await p.isVisible('.address [data-job-name=copy]'))
+          } else assert(await p.isVisible('.address [data-job-name=address]'))
+        }
+        if (width > 970 && ['first', 'seller'].includes(name)) {
+          const columns = await p.locator('.side > :is(button,a):visible').evaluateAll((nodes) =>
+            nodes.map((n) => {
+              const icon = n.querySelector('svg')
+              return [icon.getBoundingClientRect().left, parseFloat(getComputedStyle(n).gap)]
+            }),
+          )
+          assert(columns.length >= 5)
+          for (const column of columns) assert.deepEqual(column, columns[0], name + ' nav ' + width)
+        }
         if (process.env.RL_SHOTS && [390, 1440].includes(width))
           await p.screenshot({ path: path.join(process.env.RL_SHOTS, name + width + '.png') })
       }
@@ -312,6 +330,16 @@ const setup = () => {
     await p.click('#login-btn')
     await p.waitForSelector('.mine .post-card')
     await shot('seller')
+    await p.click('.address .change-address')
+    assert(await p.evaluate(() => document.activeElement.id === 'mgr-username-input'))
+    assert.equal(await p.inputValue('#mgr-username-input'), 'seller')
+    await p.keyboard.press('Escape')
+    assert.equal(await p.getAttribute('.address .shop-shortcut', 'href'), '/shop/seller')
+    assert.equal(await p.textContent('.address-url'), 'https://resetlist.kr/shop/seller')
+    assert.match(await p.innerText('.address'), /내가 판매 중인 계정들을 다른 사람에게 전달해 주세요/)
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await p.click('.address [data-job-name=copy]')
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), 'https://resetlist.kr/shop/seller')
     assert.match(await p.innerText('.metrics'), /이번 달 판매/)
     assert.match(await p.innerText('.metrics'), /33,000/)
     assert.match(await p.innerText('.metrics'), /11,000/)

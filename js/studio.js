@@ -155,10 +155,6 @@ function markShopStep(step, complete) {
 }
 function studioLayout(me, unread, notices, empty, body) {
   const name = safeMarket(me.nickname || me.username || '내 상점')
-  const shopLink = (cls) =>
-    PAGE_USERNAME
-      ? linkButton(shopPath(), '공개 상점 보기 ' + marketIcon('ext'), cls)
-      : studioButton('settings', '상점 주소 만들기', 'link', cls)
   const button = studioButton
   const chat = linkButton(
     '/chat/?filter=sell',
@@ -174,7 +170,7 @@ function studioLayout(me, unread, notices, empty, body) {
       ? '오늘 확인할 거래가 <em>' + notices.length + '건 있어요</em>'
       : '오늘도 <em>판매를 시작해 볼까요?</em>'
   const steps = [
-    ['settings', '상점 주소 만들기', !!PAGE_USERNAME],
+    ['address', PAGE_USERNAME ? '상점 주소 설정' : '상점 주소 만들기', !!PAGE_USERNAME],
     ['banner', '상점 배너 꾸미기', !!bannerVersion],
     ['register', '첫 판매글 등록하기', false],
     ['copy', '내 상점 주소 복사하기', false],
@@ -203,11 +199,26 @@ function studioLayout(me, unread, notices, empty, body) {
         '<p>처리할 거래가 없어요.</p>' + button('copy', '상점 주소 복사', 'copy', 'pale')) +
       '</div>'
   return `<div class="area">
- <aside><div class="boxed sidebox"><div class="profile"><i class="tool shop"></i><strong class="shop-name">${name}</strong>${shopLink('')}</div>
+ <aside><div class="boxed sidebox"><div class="profile"><i class="tool shop"></i><strong class="shop-name">${name}</strong></div>
  <div class="side">${button('desk', '대시보드', 'dash', 'on')}${button('inventory', '판매 계정 관리', 'box')}${chat}${button('history', '판매 분석', 'chart')}<hr>
- ${button('banner', '상점 꾸미기', 'palette')}${button('settings', '상점 설정', 'settings')}${button('copy', '주소 복사', 'copy', 'mobile-copy')}</div></div>
- <div class="boxed address"><b>${marketIcon('link')}내 상점 주소</b><p>${PAGE_USERNAME ? 'resetlist.kr/shop/' + safeMarket(PAGE_USERNAME) : '상점 아이디를 먼저 설정하세요.'}</p>${button('copy', '주소 복사', 'copy', 'pale')}</div></aside>
- <section id="stage"><div class="mast"><div class="tag">${marketIcon('spark')} 판매자 센터</div><h1>${heading}</h1><div class="acts">${register}${bulk}${shopLink('textbtn')}</div></div>
+ ${button('banner', '상점 꾸미기', 'palette')}${button('settings', '상점 설정', 'settings')}</div></div>
+ <section class="boxed address" aria-label="내 공개상점 주소">
+   <div class="address-title">${marketIcon('link')}내 공개상점 주소
+    ${PAGE_USERNAME ? '<button class="change-address" data-job-name="address" aria-label="주소 변경" title="주소 변경">' + marketIcon('pen') + '</button>' : ''}
+   </div>
+   ${
+     PAGE_USERNAME
+       ? `<p class="address-url">https://resetlist.kr/shop/<wbr>${safeMarket(PAGE_USERNAME)}</p>
+    <p class="share-help">내가 판매 중인 계정들을 다른 사람에게 전달해 주세요.</p>
+    <div class="share-actions">
+     ${linkButton(shopPath(), '내 공개상점 바로가기 ' + marketIcon('ext'), 'shop-shortcut')}
+     ${button('copy', '주소 복사', 'copy', 'pale')}
+    </div>`
+       : '<p class="share-help">상점 아이디를 설정하면 판매 중인 계정을 링크로 공유할 수 있어요.</p>' +
+         button('address', '주소 설정', 'link', 'pale')
+   }
+ </section></aside>
+ <section id="stage"><div class="mast"><div class="tag">${marketIcon('spark')} 판매자 센터</div><h1>${heading}</h1><div class="acts">${register}${bulk}</div></div>
  <div class="metrics"></div><div class="mid"><section class="plot boxed"></section><section class="tasks boxed">${todo}</section></div>
  <section class="boxed ledger"><div class="cap"><h3>판매 계정 관리</h3>${button('view', '카드형', 'grid', 'pale')}</div>${body}</section>
  </section></div><dialog id="banner"></dialog>`

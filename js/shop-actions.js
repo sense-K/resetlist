@@ -70,13 +70,13 @@ function mgrRenderSettingsPanel(authUser, me) {
       </div>
 
       <div class="shop-form-group">
-        <label class="shop-form-label" for="mgr-username-input">상점 아이디 (영문)</label>
+        <label class="shop-form-label" for="mgr-username-input">공개 주소용 상점 아이디</label>
         <div class="shop-username-prefix">
           <span>resetlist.kr/shop/</span>
           <input type="text" id="mgr-username-input" value="${mgrEscapeHtml(username)}" placeholder="my-shop" maxlength="20"
             oninput="this.value = this.value.toLowerCase()">
         </div>
-        <div class="shop-form-hint">영문 소문자·숫자·하이픈만 사용, 3~20자. 변경하면 상점 주소가 바뀌어요.</div>
+        <div class="shop-form-hint">닉네임과 별개로 발급되는 주소예요. 영문 소문자·숫자·하이픈 3~20자로 설정할 수 있어요. 기존 주소를 변경하면 이전 공유 링크로는 내 상점에 들어올 수 없어요.</div>
       </div>
 
       <div class="shop-form-group">
@@ -113,10 +113,15 @@ function mgrRenderSettingsPanel(authUser, me) {
     `
 }
 
-function mgrOpenSettings() {
+function mgrOpenSettings(editAddress = false) {
   document.getElementById('shop-settings-modal').classList.add('open')
   document.body.style.overflow = 'hidden'
-  document.querySelector('.shop-modal-close').focus()
+  if (editAddress) {
+    const input = document.getElementById('mgr-username-input')
+    input.focus()
+    input.select()
+    input.scrollIntoView({ block: 'center' })
+  } else document.querySelector('.shop-modal-close').focus()
 }
 
 function mgrCloseSettings() {

@@ -46,8 +46,10 @@
     .shop-form-group textarea.form-input { resize: vertical; min-height: 72px; font-family: inherit; }
     .shop-username-prefix { display: flex; align-items: stretch; border: 1.5px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
     .shop-username-prefix span { background: #f8f8f8; color: #aaa; font-size: 13px; font-weight: 600; padding: 0 10px; display: flex; align-items: center; white-space: nowrap; }
-    .shop-username-prefix input { border: none; flex: 1; padding: 10px 10px; font-size: 14px; }
+    .shop-username-prefix input { min-width:0; border: none; flex: 1; padding: 10px 10px; font-size: 14px; }
     .shop-username-prefix input:focus { outline: none; }
+    .shop-username-prefix:focus-within { border-color:#3452ff; }
+    .shop-username-prefix + .shop-form-hint { color:#51678b; font-size:12px; line-height:1.55; }
     .shop-checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .shop-checkbox-row input { width: 16px; height: 16px; cursor: pointer; }
     .shop-checkbox-row span { font-size: 13px; font-weight: 700; color: #111; }
