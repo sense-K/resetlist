@@ -692,7 +692,7 @@
         currencies:Object.values(row.currencies||{}).map(({currency:c,amount})=>({id:c.id,amount}))
       }))
       const {data:ids,error}=await db.rpc('rl_publish',{p_posts:posts})
-      if(error?.code==='23505')throw Error('이미 등록된 요청이에요. 내 상점에서 확인하세요.')
+      if(error?.code==='23505')throw Error('이미 등록된 요청이에요. 판매자 센터에서 확인하세요.')
       if(error)throw error
       SellerForm.clear()
       alert(`${ids.length}개 판매글이 등록됐어요!`)

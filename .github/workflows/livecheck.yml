@@ -45,9 +45,9 @@ jobs:
             check "$DETAIL" 200 "명조" gone
           fi
           check "https://resetlist.kr/game/umamusume/characters/zzz-not-a-character/" 404 "캐릭터를 찾을 수 없어요"
-          echo "== 상점 소개는 설명 카드만 (가짜 상점 화면 없음) =="
-          check "https://resetlist.kr/" 200 "shop-points"
-          check "https://resetlist.kr/" 200 "내 주소를 가진 상점"
+          echo "== 랜딩 판매글과 판매자 센터 =="
+          check "https://resetlist.kr/" 200 "최신 판매글"
+          check "https://resetlist.kr/" 200 "판매자 센터 열기"
           check "https://resetlist.kr/" 200 "shop-demo-body" gone   # 가짜 상점 화면 제거됨
           check "https://resetlist.kr/" 200 "sd-owner-btn" gone
           echo "== 우마무스메: 캐릭터 / 서포트 카드 분리 =="
@@ -105,10 +105,10 @@ jobs:
           check "https://resetlist.kr/" 200 "가입하면"
           check "https://resetlist.kr/" 200 "게임별 공략" gone
           check "https://resetlist.kr/" 200 "돌계 등록, 곧 전 게임으로" gone
-          check "https://resetlist.kr/" 200 "리세리스트에서 판매하세요"
+          check "https://resetlist.kr/" 200 "판매 계정 관리도"
           echo "== 판매자 화법 전환 =="
-          check "https://resetlist.kr/" 200 "자유롭게 거래하세요"
-          check "https://resetlist.kr/" 200 "내 계정 판매 시작하기"
+          check "https://resetlist.kr/" 200 "거래 수수료 0원"
+          check "https://resetlist.kr/" 200 "상세 필터"
           check "https://resetlist.kr/" 200 "여기서 다 삽니다" gone
           check "https://resetlist.kr/trade/genshin/" 200 "판매한다면"
           check "https://resetlist.kr/trade/register/" 200 "sell-intro"
@@ -128,7 +128,7 @@ jobs:
             check "https://resetlist.kr/" 200 "$kw"
           done
           check "https://resetlist.kr/trade/" 200 "타오바오"
-          check "https://resetlist.kr/" 200 "home-seo-section"
+          check "https://resetlist.kr/" 200 "/js/home.js"
           echo "== 헤더 관리자 버튼 (운영자에게만 노출) =="
           curl -s --max-time 20 -H "Cache-Control: no-cache" "https://resetlist.kr/js/config.js?cb=${GITHUB_RUN_ID}" > /tmp/c.js
           grep -q "nav-admin-btn" /tmp/c.js && echo "  OK  config.js nav-admin-btn" || echo "::error::config.js에 관리자 버튼 없음"
@@ -187,10 +187,12 @@ jobs:
 
           echo "== 거래중 7일 자동 완료 — 되돌리기 UI =="
           check "https://resetlist.kr/listing/" 200 "revert_auto_completed_listing"
-          check "https://resetlist.kr/shop/shop0152" 200 "mgrRevertAutoComplete"
-          check "https://resetlist.kr/shop/shop0152" 200 "autoCompletedAt"
+          check "https://resetlist.kr/js/shop-actions.js" 200 "mgrRevertAutoComplete"
+          check "https://resetlist.kr/js/dashboard.js" 200 "autoCompletedAt"
 
           echo "== 회귀 =="
           check "https://resetlist.kr/" 200 "리세리스트"
           check "https://resetlist.kr/trade/" 200 "돌계"
-          check "https://resetlist.kr/mypage/" 200 "/shop/"
+          check "https://resetlist.kr/mypage/" 200 "/js/dashboard.js"
+          check "https://resetlist.kr/purchases/" 200 "내 구매 내역"
+          check "https://resetlist.kr/shop/shop0152" 200 "판매자 센터 열기"
