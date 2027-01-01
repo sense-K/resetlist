@@ -316,9 +316,12 @@ try {
   address = await admin.evaluate(() => navigator.clipboard.readText())
   ensure(
     address === site + '/shop/' + username &&
-      (await admin.getAttribute('.profile a', 'href')) === '/shop/' + username,
+      (await admin.getAttribute('.address .shop-shortcut', 'href')) === '/shop/' + username &&
+      (await admin.textContent('.address-url')) === address &&
+      (await admin.locator('.profile a,.mast a[href^="/shop/"]').count()) === 0,
     'copied-url',
   )
+  note('Desktop: both top links removed, displayed address, shortcut and clipboard match')
   stage = 'desktop upload'
   const first = await upload('img/guild/sky.webp')
   stage = 'desktop visitor'
@@ -327,6 +330,15 @@ try {
   await guest(390, first, 'mobile')
   stage = 'mobile replace'
   await admin.setViewportSize({ width: 390, height: 844 })
+  await admin.evaluate(() => window.scrollTo(0, 0))
+  ensure(
+    (await admin.locator('.address .shop-shortcut').isVisible()) &&
+      (await admin.locator('.address [data-job-name=copy]').isVisible()) &&
+      (await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth)),
+    'share-mobile',
+  )
+  await admin.screenshot({ path: 'qa-shots/seller-mobile.png' })
+  note('Mobile 390px: shop shortcut and copy visible, no horizontal overflow')
   const second = await upload('img/guild/tools.webp')
   ensure(!first.equals(second), 'same-file')
   stage = 'replacement visitor'

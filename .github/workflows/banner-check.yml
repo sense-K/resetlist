@@ -1,4 +1,4 @@
-name: Check live shop banner and align seller chat
+name: Deploy and verify the public shop sharing card
 on:
   push:
     branches: [ops/rl-banner-check]
@@ -8,7 +8,7 @@ permissions:
 concurrency: rl-banner-check
 jobs:
   release:
-    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Align seller chat and check live shop banners'
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Deploy public shop sharing card and verify its link'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
