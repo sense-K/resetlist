@@ -44,7 +44,7 @@
     "currency": [
       {
         "key": "별의결정",
-        "kind": "ticket",
+        "kind": "currency",
         "nameKo": "별의 결정",
         "source": "https://raw.githubusercontent.com/Hiro420/StellaSoraData/HEAD/KR/language/ko_KR/Item.json",
         "imageUrl": "https://raw.githubusercontent.com/AutumnVN/ssassets/HEAD/export/assets/assetbundles/icon/item/item_4.webp",

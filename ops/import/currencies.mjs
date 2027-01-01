@@ -184,7 +184,7 @@ export async function findCurrencies(game, checkImage, fetchText = readSource) {
       for (const id of [2, 4, 502, 503, 602, 603]) {
         if (!coins.has(id)) continue
         const url = raw + 'AutumnVN/ssassets/HEAD/export/assets/assetbundles/icon/item/item_' + id + '.webp'
-        add(labels['Item.' + id + '.1'], url, source, null, id === 2 ? 'currency' : 'ticket')
+        add(labels['Item.' + id + '.1'], url, source, null, id === 2 || id === 4 ? 'currency' : 'ticket')
       }
     } catch {}
   }

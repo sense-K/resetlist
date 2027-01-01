@@ -1,3 +1,5 @@
+import sharp from 'sharp'
+import { pool } from '../common.mjs'
 import { isDeepStrictEqual as equal } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 function check(ok, msg) {
@@ -43,6 +45,33 @@ export async function register(db, call, t, report) {
     existing.every((x) => t.images[x.nameKo] === x.imageUrl),
     'existing character mismatch',
   )
+  let decoded
+  const fullCheck = async () => {
+    const urls = Object.values(t.images)
+    await pool(
+      urls,
+      async (url) => {
+        check(
+          url.startsWith('https://raw.githubusercontent.com/gfl2-remold/planner/HEAD/portraits/'),
+          'portrait host',
+        )
+        const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+        check(
+          res.ok && res.headers.get('content-type')?.startsWith('image/png'),
+          'portrait HTTP ' + res.status,
+        )
+        const bytes = Buffer.from(await res.arrayBuffer())
+        check(bytes.length > 100 && bytes.length < 4000000, 'portrait size')
+        const { info } = await sharp(bytes, { limitInputPixels: 16e6 })
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+        check(info.width >= 32 && info.height >= 32, 'portrait dimensions')
+      },
+      4,
+    )
+    report('Fully decoded all ' + urls.length + ' reviewed portraits')
+    return Object.fromEntries(urls.map((u) => [u, true]))
+  }
   const read = async (body, valid, tag) => {
     let issue = 'request'
     for (let j = 0; j < 3; j++) {
@@ -54,9 +83,20 @@ export async function register(db, call, t, report) {
           ' count ' +
           (a.candidates?.length ?? a.result?.total ?? 0) +
           ' held ' +
-          (a.result?.held?.length || 0)
+          (a.result?.held?.length || 0) +
+          ' pending ' +
+          Number(!!a.pending) +
+          ' source ' +
+          Number(a.result?.source === t.source) +
+          ' refreshed ' +
+          Number(!!a.result?.refreshed)
       } catch (e) {
         issue = e.safe || 'upstream'
+      }
+      if (j === 1 && t.slug === 'gfl2' && body.op === 'catalog' && body.game.request) {
+        report('Full image recheck after ' + tag + ' ' + issue)
+        decoded ??= await fullCheck()
+        body = { ...body, state: { ...body.state, checked: { ...body.state?.checked, ...decoded } } }
       }
       if (j < 2) await sleep((j + 1) * 3000)
     }
@@ -64,6 +104,7 @@ export async function register(db, call, t, report) {
   }
   const catalog = async (body) => {
     const mode = body.game.request || 'sync'
+    if (decoded && mode === 'apply') body = { ...body, state: { checked: decoded } }
     for (let i = 0; i < 16; i++) {
       const a = await read(
         body,

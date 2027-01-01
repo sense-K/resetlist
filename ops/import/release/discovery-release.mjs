@@ -87,37 +87,13 @@ async function main() {
   }
 
   await checkRoutines(false)
-  const migration = async (probe) => {
-    await db.query('begin')
-    try {
-      await db.query("set local lock_timeout='5s'")
-      await db.query('select id from rl.catalog_http where id=1 for update')
-      await checkRoutines(false)
-      await db.query('alter table public."CharacterSync" add column if not exists approved_recipe jsonb')
-      for (const { stmt } of routines) await db.query(stmt)
-      await checkRoutines(true)
-      await db.query('select rl.catalog_payload(revision) from public."CharacterSync" limit 1')
-      await db.query(probe ? 'rollback' : 'commit')
-    } catch (e) {
-      await db.query('rollback')
-      throw e
-    }
-  }
-  await migration(true)
-  report('Schema rollback rehearsal OK')
+  await checkRoutines(true)
   const targets = JSON.parse(readFileSync('discovery-reviewed.json', 'utf8'))
-  for (const t of targets) {
-    const prior = await lookup(db, t)
-    report(
-      t.slug +
-        ' prior game ' +
-        (prior?.slug || 'missing') +
-        ' active ' +
-        (prior?.isActive ?? false) +
-        ' characters ' +
-        (prior?.n ?? 0),
-    )
-  }
+  const prior = await lookup(db, targets[1])
+  ensure(prior?.slug === 'game-1xneo2q' && !prior.isActive, 'GFL2 draft changed')
+  const st = await lookup(db, targets[0])
+  ensure(st?.n === 44 && st.enabled, 'Stella changed')
+  report('Stella 44 enabled / GFL2 prior ' + prior.n)
   async function call(body, bad = false) {
     const r = await fetch(endpoint, {
       method: 'POST',
@@ -184,7 +160,7 @@ async function main() {
     for (let n = 0; n < 20; n++) {
       try {
         const health = await call({ op: 'health' })
-        if (health.version === 'catalog-discovery-3' && (await call({ op: 'health' }, true)) === 403) {
+        if (health.version === 'catalog-discovery-3.1' && (await call({ op: 'health' }, true)) === 403) {
           ready = true
           break
         }
@@ -195,26 +171,38 @@ async function main() {
     console.log('Live discovery v3 worker ready / invalid credential HTTP 403')
   }
 
-  stage = 'DB migration'
-  await migration(false)
-  await db.query("notify pgrst, 'reload schema'")
-  const failures = []
-  for (const t of targets) {
-    stage = 'Live ' + t.slug
-    try {
-      await register(db, call, t, report)
-    } catch (e) {
-      report(
-        t.slug +
-          ' ' +
-          (e.safe || 'SQL or connection failure') +
-          ' ' +
-          (String(e.code || '').match(/^[A-Z0-9_]{3,40}$/)?.[0] || ''),
-      )
-      failures.push(t.slug)
-    }
-  }
-  ensure(!failures.length, 'Check ' + failures.join(','))
+  stage = 'GFL2'
+  await register(db, call, targets[1], report)
+  const both = await db.query(
+    `select g.slug,g."isActive",s.enabled,s.failures,
+    (select count(*) from public."Server" where "gameId"=g.id and "isActive") servers,
+    (select count(*) from public."Currency" where "gameId"=g.id and "isActive") currencies,
+    (select count(*) from public."Character" where "gameId"=g.id and "isActive" and "imageUrl" is not null) chars,
+    (select count(*) from rl.inventory_jobs where game_id=g.id and issue is null) jobs
+    from public."Game" g join public."CharacterSync" s on s.game_id=g.id and s.kind='character'
+    where g.id=any($1)`,
+    [[st.id, prior.id]],
+  )
+  for (const x of both.rows)
+    report(
+      [
+        x.slug,
+        'public',
+        x.isActive,
+        'auto',
+        x.enabled,
+        'failures',
+        x.failures,
+        'chars',
+        x.chars,
+        'servers',
+        x.servers,
+        'currencies',
+        x.currencies,
+        'schedules',
+        x.jobs,
+      ].join(' '),
+    )
   ensure(
     (await one("select count(*)::int as n from cron.job where jobname='rl-catalog' and active")).n === 1,
     'Scheduled task',

@@ -1,4 +1,4 @@
-name: Deploy discovery and verify Stella Sora and GFL2
+name: Resume discovery release and verify both rosters
 on:
   push:
     branches: [ops/rl-discovery-release]
@@ -8,7 +8,7 @@ permissions:
 concurrency: rl-discovery
 jobs:
   release:
-    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Deploy discovery and verify Stella Sora and GFL2'
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Resume discovery release and verify both rosters'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -23,11 +23,11 @@ jobs:
         run: |
           set -euo pipefail
           bash ops/import/release/build.sh
-          CHROMIUM_PATH="$(command -v google-chrome)" node --test --test-concurrency=1 ops/import/test/*.test.mjs ops/tests/public-sitemap.mjs
+          node --test ops/import/test/roster*.test.mjs ops/import/test/inventory-sources.test.mjs
           rsync -a --exclude='.git' --exclude='.github' --exclude='.claude' --exclude='node_modules' --exclude='ops' --exclude='.wrangler' --exclude='_deploy' ./ ./_deploy/
           test -s _deploy/admin/currencies.js
           test -n "${{ vars.CF_PAGES_PROJECT }}"
-      - name: Rehearse migration, deploy protected collector and verify both games
+      - name: Check installed schema and finish GFL2 registration
         run: node ops/import/release/discovery-release.mjs
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

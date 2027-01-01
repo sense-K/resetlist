@@ -264,6 +264,29 @@ export async function collect(game, existing, sources = [], preview = false, opt
   const identity = normalize(game.nameKo)
   const saved =
     sources.length === 1 && previous?.title === identity && previous.source === sources[0] ? previous : null
+  // This reviewed public directory can be read without a fresh GitHub search.
+  // Fetch its current contents, never a frozen list of names.
+  if (
+    !sources.length &&
+    ['소녀전선2', '소녀전선2망명', 'girlsfrontline2exilium', 'gfl2'].includes(identity)
+  ) {
+    const source = 'https://api.github.com/repos/gfl2-remold/planner/git/trees/HEAD?recursive=1'
+    const recipe = {
+      v: 1,
+      repo: 'gfl2-remold/planner',
+      file: '',
+      dir: 'portraits',
+      by: 'filename',
+      title: identity,
+      source,
+    }
+    try {
+      const match = await replayRoster(recipe, source, read)
+      return { ...match, recipe, reused: false }
+    } catch {
+      /* A relocated roster still goes through discovery. */
+    }
+  }
   if (!sources.length && localTitle) game = await resolveTitle()
   const usable = (rows) =>
     rows.some((c) => typeof c.nameKo === 'string' && /[가-힣]/.test(c.nameKo) && c.imageUrl) &&

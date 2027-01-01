@@ -220,7 +220,7 @@ async function filesFor(repo, read) {
   } catch (err) {
     // Unauthenticated API requests can share a rate limit on edge servers.
     // Inspect the same source's static roster only. Every new portrait still has to pass the image check.
-    if (repo !== 'gfl2-remold/planner' || !/HTTP (403|429)/.test(err.message)) throw err
+    if (repo !== 'gfl2-remold/planner') throw err
     const text = await read(fileUrl(repo, 'index.html'), 2_000_000)
     const list = text.match(/const DOLLS = \[([\s\S]*?)\n\];/)?.[1]
     if (!list || !text.includes('portraits/${d.name}.png')) throw err
