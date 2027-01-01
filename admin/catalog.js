@@ -14,6 +14,7 @@ const catalog = (() => {
     version = 0
   const origins = new Map(
     Object.entries({
+      azurpromilia: '아주르 프로밀리아 · 게임 내 캐릭터 번호로 대조',
       nikke: 'JamesSleep/nikke-tier · Mi2O-nikke/Nikke-db',
       'cookie-run': 'Cookie Run Kingdom Wiki (Fandom)',
       sevenknightsre: 'quartzbae/sena-guild-guide',
@@ -121,6 +122,12 @@ const catalog = (() => {
           '</li>',
       )
       .join('')
+    const evidence = (r.evidence || []).map(({ label, url, count, status }) => {
+      const name = /^https:\/\//i.test(url)
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>'
+        : esc(label)
+      return '<li>' + name + ' · ' + (count ? esc(count) + '건' : esc(status)) + '</li>'
+    }).join('')
     el('catalog-details').innerHTML = `
       <div class="catalog-row"><strong>${esc(game.nameKo)} · ${game.isActive ? '공개' : '비공개'}${p ? ' · ' + status(p) : ''}</strong>
       <span>${p?.checked ? '최근 확인 ' + new Date(p.checked).toLocaleString('ko-KR') : ''}</span></div>
@@ -130,7 +137,8 @@ const catalog = (() => {
             (p.request === 'preview'
               ? '캐릭터 탐색을 요청했어요'
               : labels[p.request || 'sync'] + ' 요청을 받았어요') +
-            '</strong><p>다른 게임을 등록해도 괜찮아요. 신작 대시보드에서 이어서 확인할 수 있어요.</p></div>'
+            '</strong><p>' + (p.request === 'preview' ? '수집기가 도감을 찾고 이름과 이미지를 확인해요. 목록이 크면 몇 분 걸릴 수 있어요. ' : '') +
+            '화면을 닫아도 계속 진행돼요. 신작 대시보드에서 이어서 확인할 수 있어요.</p></div>'
           : !game.isActive && !review
             ? '<div class="catalog-next" id="catalog-next">등록한 캐릭터 확인 중…</div>'
             : ''
@@ -144,6 +152,7 @@ const catalog = (() => {
         r.total
           ? `<p>원본 ${r.total}건 · 검사 전 등록 ${r.existing}건 · ${review ? '변경 후보 ' + candidates.length : '신규 ' + r.added.length + '건 · 갱신 ' + r.updated + '건'} · 보류 ${r.held.length}건</p>
         <p>출처 ${esc(origins.get(r.source) || r.source)} ${r.source === 'trickcal' ? ' · <a href="https://mediate1082.github.io/trickcal-guide/">원문 보기 ↗</a>' : ''}</p>
+        ${evidence ? '<details><summary>출처별 탐색 결과</summary><ul>' + evidence + '</ul></details>' : ''}
         ${rows ? '<details ' + (review ? 'open' : '') + '><summary>변경 목록</summary><ul>' + rows + '</ul></details>' : ''}
         ${r.held.length ? '<details><summary>보류 사유 확인</summary><ul>' + r.held.map((h) => '<li>' + esc(h.name) + ' · ' + esc(h.reason) + '</li>').join('') + '</ul></details>' : ''}
         ${r.missing.length ? '<details><summary>원본에 없거나 매칭되지 않은 기존 항목 ' + r.missing.length + '건 · 기존 정보 유지</summary>' + esc(r.missing.join(', ')) + '</details>' : ''}`

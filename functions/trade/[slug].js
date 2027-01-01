@@ -12,14 +12,51 @@ export async function onRequest({ params, env, request }) {
     `${SUPABASE_URL}/rest/v1/Game?slug=eq.${slug}&isActive=eq.true&select=id,nameKo,nameEn,slug,emoji,imageUrl&limit=1`,
     { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
   )
+  if (!res.ok) return new Response('Service unavailable', { status: 503 })
   const games = await res.json()
   const game = games?.[0]
   if (!game) return new Response('Not Found', { status: 404 })
 
-  const nameKo = game.nameKo ?? slug
-  const title = `리세리스트 - ${nameKo} 리세계 직거래 플랫폼`
-  const desc = `${nameKo} 리세계 계정을 수수료 없이 직거래로 사고파는 플랫폼. 등록 무료, 안전한 1:1 거래로 원하는 캐릭터를 보유한 계정을 빠르게 찾으세요.`
+  const nameKo = game.nameKo?.trim() || slug
+  const nameEn = game.nameEn?.trim()
+  const fullName = nameEn && nameEn !== nameKo ? `${nameKo}(${nameEn})` : nameKo
+  const short = nameKo.match(/^([가-힣]{2,8})(?:\s*[:：]|\s+)\S/)?.[1] || nameKo
+  const heading = `${nameKo} 리세계·돌계 판매계정`
+  const description = `${fullName} 리세계·돌계 계정을 등록비와 중개 수수료 없이 거래하세요. 보유 캐릭터와 서버로 리세계를 찾고, ${short} 돌계는 보유 재화와 가격을 비교해 보세요.`
+  const keywords = [...new Set([nameKo, short, nameEn].filter(Boolean))]
+    .flatMap(name => ['리세계', '돌계', '판매계정', '계정거래'].map(term => name + ' ' + term)).join(', ')
+  const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const title = escape(heading + ' | 리세리스트')
+  const desc = escape(description)
   const url = `https://resetlist.kr/trade/${slug}/`
+  const schema = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: heading, description, url,
+    isPartOf: { '@type': 'WebSite', name: '리세리스트', url: 'https://resetlist.kr' },
+    breadcrumb: {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '홈', item: 'https://resetlist.kr' },
+        { '@type': 'ListItem', position: 2, name: nameKo + ' 리세계', item: url },
+      ],
+    },
+  }).replace(/</g, '\\u003c')
+  // A few selectable names give the page game-specific context, even before JavaScript loads.
+  let samples = []
+  try {
+    const params = new URLSearchParams({
+      gameId: 'eq.' + game.id, kind: 'eq.character', isActive: 'eq.true',
+      select: 'nameKo', order: 'sortOrder.asc,nameKo.asc', limit: '3',
+    })
+    const roster = await fetch(`${SUPABASE_URL}/rest/v1/Character?${params}`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      signal: AbortSignal.timeout(1800),
+    })
+    if (roster.ok) samples = (await roster.json()).map(c => c.nameKo).filter(Boolean)
+  } catch { /* The listing page works without examples. */ }
+  const example = samples.length ? samples.join(', ') + ' 등 ' : ''
+  const intro = `${nameKo} 리세계를 찾는다면 ${example}원하는 캐릭터와 서버를 선택하세요. ${short} 돌계를 비교할 때는 남은 뽑기 재화와 계정 연동 상태를 확인하세요. 판매자는 내 상점에서 등록비와 중개 수수료 없이 계정을 판매할 수 있어요.`
 
   const html = `<!DOCTYPE html>
 <html lang="ko">
@@ -30,6 +67,8 @@ export async function onRequest({ params, env, request }) {
   <meta name="google-adsense-account" content="ca-pub-2411291444354261">
   <title>${title}</title>
   <meta name="description" content="${desc}">
+  <meta name="keywords" content="${escape(keywords)}">
+  <script type="application/ld+json">${schema}</script>
   <link rel="canonical" href="${url}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="${url}">
@@ -52,7 +91,7 @@ export async function onRequest({ params, env, request }) {
     </aside>
     <div class="content-area">
       <div class="content-header">
-        <div class="content-title" id="game-page-title">${nameKo} 계정</div>
+        <h1 class="content-title" id="game-page-title">${escape(heading)}</h1>
         <a href="/trade/register/" class="btn btn-primary" style="font-size:13px;padding:7px 16px;white-space:nowrap;flex-shrink:0;">판매 등록하기 ↗</a>
       </div>
       <div class="char-filter-bar">
@@ -62,6 +101,7 @@ export async function onRequest({ params, env, request }) {
         <div class="filter-tag-list" id="filter-tag-list"></div>
         <button class="filter-clear-btn" id="filter-clear-btn" style="display:none;" onclick="clearAllFilter()">필터 초기화</button>
       </div>
+      <p class="seo-intro">${escape(intro)}</p>
       <div id="listings-container"><div class="loading">불러오는 중...</div></div>
       <button class="btn-more" id="more-btn" style="display:none;" onclick="loadMore()">계정 더보기</button>
     </div>
