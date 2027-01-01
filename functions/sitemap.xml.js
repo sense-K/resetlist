@@ -35,18 +35,6 @@ const STATIC_URLS = [
   { loc: '/game/epic7/gear-recommend/',    priority: '0.6', changefreq: 'weekly'  },
   { loc: '/game/epic7/enhance-assist/',   priority: '0.7', changefreq: 'weekly'  },
   { loc: '/trade/',                        priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/genshin/',               priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/starrail/',              priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/bluearchive/',           priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/nikke/',                 priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/cookierunkingdom/',      priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/zzz/',                   priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/sevenknightsre/',        priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/leehwan/',               priority: '1.0', changefreq: 'daily'   },
-  { loc: '/trade/trickcal/',              priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/limbus/',                priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/stardive/',              priority: '0.9', changefreq: 'daily'   },
-  { loc: '/trade/epic7/',                 priority: '0.9', changefreq: 'daily'   },
   { loc: '/trade/price/',                 priority: '0.8', changefreq: 'weekly'  },
   { loc: '/trade/price/genshin/',         priority: '0.8', changefreq: 'weekly'  },
   { loc: '/trade/price/starrail/',        priority: '0.7', changefreq: 'weekly'  },
@@ -62,15 +50,12 @@ const STATIC_URLS = [
   { loc: '/trade/price/epic7/',           priority: '0.7', changefreq: 'weekly'  },
   { loc: '/game/wuwa/',                   priority: '0.8', changefreq: 'weekly'  },
   { loc: '/game/wuwa/characters/',        priority: '0.8', changefreq: 'weekly'  },
-  { loc: '/trade/wuwa/',                  priority: '0.9', changefreq: 'daily'   },
   { loc: '/trade/price/wuwa/',            priority: '0.7', changefreq: 'weekly'  },
   { loc: '/game/czn/',                    priority: '0.8', changefreq: 'weekly'  },
   { loc: '/game/czn/characters/',         priority: '0.8', changefreq: 'weekly'  },
-  { loc: '/trade/czn/',                   priority: '0.9', changefreq: 'daily'   },
   { loc: '/trade/price/czn/',             priority: '0.7', changefreq: 'weekly'  },
   { loc: '/game/umamusume/',              priority: '0.8', changefreq: 'weekly'  },
   { loc: '/game/umamusume/characters/',   priority: '0.8', changefreq: 'weekly'  },
-  { loc: '/trade/umamusume/',             priority: '0.9', changefreq: 'daily'   },
   { loc: '/trade/price/umamusume/',       priority: '0.7', changefreq: 'weekly'  },
   { loc: '/contact/',                     priority: '0.4', changefreq: 'monthly' },
   { loc: '/terms/',                       priority: '0.3', changefreq: 'yearly'  },
@@ -94,14 +79,16 @@ async function supaGet(path) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
     })
-    return res.ok ? res.json() : []
-  } catch { return [] }
+    if (!res.ok) return null
+    const rows = await res.json()
+    return Array.isArray(rows) ? rows : null
+  } catch { return null }
 }
 
 function urlEntry(loc, priority, changefreq, lastmod) {
   return `  <url>
     <loc>${BASE}${loc}</loc>
-    <lastmod>${lastmod}</lastmod>
+    ${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`
@@ -110,26 +97,45 @@ function urlEntry(loc, priority, changefreq, lastmod) {
 export async function onRequest() {
   const today = new Date().toISOString().slice(0, 10)
 
-  // 1. 캐릭터 상세 페이지용 게임 ID 조회
-  const games = await supaGet(
-    `Game?slug=in.(genshin,starrail,zzz,wuwa,nikke,leehwan,umamusume,czn)&select=id,slug`
-  )
-  const gameMap = {}
-  ;(games || []).forEach(g => { gameMap[g.id] = g.slug })
-
-  // 2. 해당 게임 캐릭터 slug 조회 (isActive, slug 있는 것만)
-  let charUrls = []
-  if (games && games.length > 0) {
-    const gameIds = games.map(g => `"${g.id}"`).join(',')
-    const chars = await supaGet(
-      `Character?gameId=in.(${gameIds})&isActive=eq.true&kind=eq.character&slug=not.is.null&select=slug,gameId&limit=2000`
+  // Match the canonical paths used by the public game picker.
+  const aliases = new Map([['cookie-run', 'cookierunkingdom'], ['epicseven', 'epic7']])
+  const reserved = new Set(['register', 'bulk', 'price', 'umamusume-support'])
+  const tradePaths = new Set()
+  const guideGames = new Map()
+  const unavailable = () => new Response('Sitemap temporarily unavailable', {
+    status: 503,
+    headers: { 'Cache-Control': 'no-store', 'Retry-After': '300' },
+  })
+  for (let offset = 0; ; offset += 500) {
+    const games = await supaGet(
+      `Game?isActive=eq.true&select=id,slug&order=slug.asc&limit=500&offset=${offset}`
     )
-    charUrls = (chars || [])
-      .filter(c => c.slug && gameMap[c.gameId])
-      .map(c => {
-        const basePath = CHAR_DETAIL_GAMES[gameMap[c.gameId]]
-        return urlEntry(`${basePath}${c.slug}/`, '0.6', 'weekly', today)
-      })
+    if (!games) return unavailable()
+    for (const { id, slug } of games) {
+      if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(slug) || reserved.has(slug)) continue
+      tradePaths.add(aliases.get(slug) || slug)
+      if (Object.hasOwn(CHAR_DETAIL_GAMES, slug)) guideGames.set(id, CHAR_DETAIL_GAMES[slug])
+    }
+    if (games.length < 500) break
+  }
+  const tradeUrls = [...tradePaths].map(slug =>
+    urlEntry(`/trade/${slug}/`, slug === 'leehwan' ? '1.0' : '0.9', 'daily')
+  )
+
+  const charUrls = []
+  if (guideGames.size) {
+    const gameIds = [...guideGames.keys()].map(id => `"${id}"`).join(',')
+    for (let offset = 0; ; offset += 500) {
+      const chars = await supaGet(
+        `Character?gameId=in.(${gameIds})&isActive=eq.true&kind=eq.character&slug=not.is.null&select=slug,gameId&order=id.asc&limit=500&offset=${offset}`
+      )
+      if (!chars) return unavailable()
+      for (const c of chars) {
+        const path = guideGames.get(c.gameId)
+        if (path && c.slug) charUrls.push(urlEntry(path + encodeURIComponent(c.slug) + '/', '0.6', 'weekly', today))
+      }
+      if (chars.length < 500) break
+    }
   }
 
   // 3. XML 조립
@@ -143,7 +149,10 @@ export async function onRequest() {
   <!-- 정적 페이지 (${staticEntries.length}개) -->
 ${staticEntries.join('\n')}
 
-  <!-- 캐릭터 상세 페이지 (${charUrls.length}개: 원신/스타레일/젠레스/명조/니케/이환) -->
+  <!-- 공개 게임 거래소 (${tradeUrls.length}개) -->
+${tradeUrls.join('\n')}
+
+  <!-- 캐릭터 상세 페이지 (${charUrls.length}개) -->
 ${charUrls.join('\n')}
 
 </urlset>`
@@ -152,7 +161,7 @@ ${charUrls.join('\n')}
     status: 200,
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      'Cache-Control': 'public, max-age=300, s-maxage=300',
     },
   })
 }
