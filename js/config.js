@@ -146,7 +146,6 @@ function renderNavbar(activePage = '') {
               <a href="/trade/register/" class="nav-dropdown-item">✏️ 판매 등록하기</a>
             </div>
           </div>
-          <a href="/trade/price/" class="muted">시세 비교</a>
           <a href="/contact/" class="muted">문의하기</a>
         </div>
         <a href="/chat/" class="guild-chat" aria-label="채팅">
@@ -179,7 +178,6 @@ function renderNavbar(activePage = '') {
           <a href="/trade/register/" class="mobile-menu-link" style="font-size:14px;padding:8px 0;">✏️ 판매 등록하기</a>
         </div>
         <div class="mobile-menu-divider"></div>
-        <a href="/trade/price/" class="mobile-menu-link">시세 비교</a>
         <a href="/guide/" class="mobile-menu-link">거래 가이드</a>
         <a href="/contact/" class="mobile-menu-link">문의하기</a>
         <div class="mobile-menu-divider"></div>

@@ -15,6 +15,7 @@ test('Only published trade URLs are discoverable, including games with no guide'
   t.mock.method(globalThis, 'fetch', async (input) => {
     const url = new URL(input)
     const filter = url.searchParams
+    if (url.pathname.endsWith('/Listing')) return Response.json([])
     assert.equal(filter.get('isActive'), 'eq.true')
     if (url.pathname.endsWith('/Character')) {
       if (filter.get('gameId') === 'eq.azur') return Response.json([{ nameKo: '난향자' }])
@@ -63,4 +64,74 @@ test('Sitemap database errors are transient, not cacheable empty results', async
   const res = await sitemap()
   assert.equal(res.status, 503)
   assert.equal(res.headers.get('Cache-Control'), 'no-store')
+})
+
+import { onRequest as storefront } from '../../functions/shop/[username].js'
+test('Shop sitemap deduplicates paged active inventory, excludes bad handles and fails safely', async (t) => {
+  const entry = (username, isActive = true) => ({ shop: { username }, game: { isActive } })
+  let offline = false
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const { pathname, searchParams: q } = new URL(input)
+    if (pathname.endsWith('/Game')) return Response.json([])
+    assert(pathname.endsWith('/Listing'))
+    assert.equal(q.get('status'), 'eq.active')
+    assert.equal(q.get('stock'), 'gt.0')
+    assert.equal(q.get('game.isActive'), 'eq.true')
+    if (offline) return new Response(null, { status: 500 })
+    return Response.json(
+      q.get('offset') === '0'
+        ? Array(500).fill(entry('한글'))
+        : [entry('한글'), entry('zzabhm'), entry('hidden', false), entry('bad&'), { shop: null }],
+    )
+  })
+  const xml = await (await sitemap()).text()
+  assert.equal(xml.match(/\/shop\//g).length, 2)
+  assert(xml.includes('/shop/' + encodeURIComponent('한글') + '</loc>'))
+  assert(xml.includes('/shop/zzabhm</loc>'))
+  offline = true
+  assert.equal((await sitemap()).status, 503)
+})
+
+test('Shop metadata follows the live catalog and never embeds private fields or an executable bio', async (t) => {
+  const user = {
+    id: 'owner',
+    username: '달빛',
+    nickname: '별빛',
+    shopBio: '소개</script><script>alert(1)</script>',
+  }
+  let listings = ['원신', '원신', '니케'].map((nameKo, i) => ({
+    id: 'id' + i,
+    type: i === 2 ? 'currency' : 'reroll',
+    price: 15000,
+    status: 'active',
+    game: { nameKo },
+    note: 'hidden-note',
+    cost: 123,
+    tradeCount: 123,
+  }))
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const { pathname, searchParams: q } = new URL(input)
+    if (pathname.endsWith('/User')) return Response.json([user])
+    if (pathname.includes('/rpc/')) return Response.json(123)
+    assert.equal(q.get('status'), 'eq.active')
+    assert.equal(q.get('stock'), 'gt.0')
+    assert.equal(q.get('game.isActive'), 'eq.true')
+    return Response.json(listings)
+  })
+  const html = async () => (await storefront({ params: { username: user.username } })).text()
+  const page = await html()
+  assert.match(page, /<title>별빛 상점 \| 원신·니케 리세계·돌계 판매 - 리세리스트/)
+  assert.match(page, /name="description".*별빛.*원신.*니케.*소개/)
+  assert.match(page, /name="robots" content="index,follow"/)
+  assert.doesNotMatch(page, /<script>alert|hidden-note|tradeCount|"cost"/)
+  const ld = JSON.parse(page.match(/ld\+json">(.+?)<\/script>/)[1])
+  assert.equal(ld.url, 'https://resetlist.kr/shop/' + encodeURIComponent(user.username))
+  assert.equal(ld.mainEntity.numberOfItems, 3)
+  assert.equal(ld.mainEntity.itemListElement[0].item.priceCurrency, 'KRW')
+  listings = listings.slice(2)
+  assert.match(await html(), /<title>별빛 상점 \| 니케 돌계 판매/)
+  listings = []
+  const empty = await html()
+  assert.match(empty, /name="robots" content="noindex,follow"/)
+  assert.doesNotMatch(empty, /ld\+json/)
 })

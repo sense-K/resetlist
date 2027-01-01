@@ -125,7 +125,10 @@ function renderListingCard(listing) {
     ? `<span class="card-currency-chip">${currencies[0].currency.imageUrl ? `<img src="${currencies[0].currency.imageUrl}" alt="">` : '💎'}<span class="card-currency-num">${currencies[0].amount.toLocaleString()}</span></span>`
     : ''
 
-  const shopMiniHtml = `<div class="card-shop-mini">🏪 ${nickname}${sellerGrade ? ` <span class="grade">🏅 ${sellerGrade}</span>` : ''}</div>`
+  const shopName = `<span class="shop-label">🏪 ${nickname}</span>${sellerGrade ? ` <span class="grade">🏅 ${safe(sellerGrade)}</span>` : ''}`
+  const shopMiniHtml = listing.user?.username && listing.status === 'active' && stock > 0
+    ? `<a class="card-shop-mini" href="/shop/${encodeURIComponent(listing.user.username)}">${shopName}<span class="visit-shop">상점 ›</span></a>`
+    : `<div class="card-shop-mini">${shopName}</div>`
 
   // 관리자에게만: 이 매물이 마지막으로 목록 상단에 올라온 시각 (등록 or 끌올)
   // bumpedAt은 등록 시 createdAt과 같고, 끌어올리기 하면 그때로 갱신됨
@@ -149,11 +152,11 @@ function renderListingCard(listing) {
   const isBlocked = (isSold || isTrading) && !window.isAdmin
   const dimClass = isSold ? ' card-sold' : (isTrading ? ' card-trading' : '')
   const wrapOpen = isBlocked
-    ? `<div class="card${dimClass}">`
-    : `<a href="/listing/?id=${encodeURIComponent(listing.id)}" class="card${dimClass}">`
+    ? `<div class="card-main">`
+    : `<a href="/listing/?id=${encodeURIComponent(listing.id)}" class="card-main">`
   const wrapClose = isBlocked ? `</div>` : `</a>`
 
-  return wrapOpen + `
+  return `<article class="card${dimClass}">` + wrapOpen + `
       <div class="card-hero ${artClass}${heroTier ? ' hero-' + heroTier : ''}">
         ${heroImg ? `<img class="card-hero-img${heroImgClass}" src="${safe(heroImg)}" alt="${heroName}"${heroOnError}>` : ''}
         <div class="card-hero-shade"></div>
@@ -180,10 +183,11 @@ function renderListingCard(listing) {
             ${currencyChip}
           </div>
         </div>
-        ${shopMiniHtml}
         ${adminMetaHtml}
       </div>
-  ` + wrapClose
+    ${wrapClose}
+    ${shopMiniHtml}
+  </article>`
 }
 
 // ===== 매물 목록 로드 =====
@@ -193,6 +197,21 @@ async function loadListings({ container, gameSlug, serverId, page = 1, limit = 1
 
   const moreBtnEl = moreBtn ? document.getElementById(moreBtn) : null
 
+  const bar = document.querySelector('.char-filter-bar')
+  if (gameSlug && bar) {
+    let link = bar.querySelector('.game-price-link')
+    if (!link) {
+      link = document.createElement('a')
+      link.className = 'game-price-link'
+      link.textContent = '시세 비교 ›'
+      bar.append(link)
+    }
+    const params = new URLSearchParams({ game: gameSlug })
+    if (serverId) params.set('server', serverId)
+    const ids = characterFilter ? Object.keys(characterFilter) : characterIds || []
+    for (const id of ids.slice(0, 5)) params.append('char', id)
+    link.href = '/trade/price/?' + params
+  }
   if (!append) el.innerHTML = '<div class="loading">불러오는 중...</div>'
   if (moreBtnEl) moreBtnEl.style.display = 'none'
 

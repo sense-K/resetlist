@@ -138,6 +138,21 @@ export async function onRequest() {
     }
   }
 
+  // Same public inventory boundary as /shop/. Never index legacy aliases or empty shops.
+  const shops = new Set()
+  for (let offset = 0; ; offset += 500) {
+    const rows = await supaGet(
+      `Listing?status=eq.active&stock=gt.0&game.isActive=eq.true&select=id,shop:User!inner(username),game:Game!inner(isActive)&order=id.asc&limit=500&offset=${offset}`
+    )
+    if (!rows) return unavailable()
+    for (const { shop, game } of rows) {
+      const name = shop?.username
+      if (game?.isActive && typeof name === 'string' && /^[a-z0-9가-힣-]{1,20}$/.test(name)) shops.add(name)
+    }
+    if (rows.length < 500) break
+  }
+  const shopUrls = [...shops].sort().map(name => urlEntry('/shop/' + encodeURIComponent(name), '0.7', 'daily'))
+
   // 3. XML 조립
   const staticEntries = STATIC_URLS.map(u =>
     urlEntry(u.loc, u.priority, u.changefreq, today)
@@ -151,6 +166,9 @@ ${staticEntries.join('\n')}
 
   <!-- 공개 게임 거래소 (${tradeUrls.length}개) -->
 ${tradeUrls.join('\n')}
+
+  <!-- 판매 중인 공개상점 (${shopUrls.length}개) -->
+${shopUrls.join('\n')}
 
   <!-- 캐릭터 상세 페이지 (${charUrls.length}개) -->
 ${charUrls.join('\n')}

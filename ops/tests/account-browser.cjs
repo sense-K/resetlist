@@ -23,7 +23,7 @@ const setup = () => {
     imageUrl: '/test/g' + i,
     artImageUrl: '/favicon.svg',
   }))
-  const server = { gameId: 'g0', nameKo: '아시아' }
+  const server = { id: 'asia', gameId: 'g0', nameKo: '아시아' }
   const names = [
     '푸리나 나히다 카즈하',
     '미카 수시노 드히나',
@@ -34,8 +34,10 @@ const setup = () => {
     id: 'l' + i,
     game: games[i % 4],
     gameId: games[i % 4].id,
+    serverId: i % 2 ? 'kr' : 'asia',
     server: i % 2 ? { nameKo: '한국' } : server,
     userId: i < 8 ? 'me' : 'other',
+    user: { username: '별빛모험가', nickname: '별빛모험가' },
     price: 10000 + 1000 * i,
     status: i === 1 ? 'trading' : i === 6 ? 'paused' : i === 7 ? 'sold' : 'active',
     chatLocked: i === 1,
@@ -197,6 +199,17 @@ const setup = () => {
       }
     },
     rpc: async (k, args) => {
+      if (k === 'rl_seller_prices') {
+        window.priceCalls = (window.priceCalls || 0) + 1
+        return {
+          data: {
+            l0: { median: 12500, n: 7, chars: ['a', 'b'] },
+            l2: { median: 10000, n: 6, chars: [] },
+            l3: { median: null, n: 2, chars: ['c'] },
+            l4: { median: 14000, n: 5, chars: [] },
+          },
+        }
+      }
       if (k === 'rl_banner_version') return { data: Number(localStorage.banner) || null }
       if (k === 'rl_sales' && mode === 'full')
         return {
@@ -276,8 +289,22 @@ const setup = () => {
           await p.screenshot({ path: path.join(process.env.RL_SHOTS, name + width + '.png') })
       }
     }
+    await p.goto(base + '/trade/genshin/')
+    await p.waitForSelector('.card-shop-mini[href]')
+    assert.equal(
+      await p.locator('.card-shop-mini').first().getAttribute('href'),
+      '/shop/' + encodeURIComponent('별빛모험가'),
+    )
+    assert.equal(await p.locator('.card-main').first().getAttribute('href'), '/listing/?id=l0')
+    await p.selectOption('#server-filter', 'asia')
+    assert.equal(await p.getAttribute('.game-price-link', 'href'), '/trade/price/?game=genshin&server=asia')
+    await shot('trade')
     await p.goto(base + '/')
     await p.waitForSelector('#feed article')
+    assert.equal(
+      await p.locator('.navbar-menu a[href*="/price/"],#mobile-menu a[href*="/price/"]').count(),
+      0,
+    )
     await shot('home')
     assert.equal(await p.locator('#feed article').count(), 24)
     await p.click('.load-more')
@@ -340,7 +367,25 @@ const setup = () => {
     await p.fill('#login-pw', 'fakepassword')
     await p.click('#login-btn')
     await p.waitForSelector('.mine .post-card')
+    await p.waitForSelector('.price-band .lower')
+    assert.equal(await p.locator('.mine .price-band').count(), 4)
+    assert.match(await p.innerText('[data-id=l0] .price-band'), /12,500원.*7건.*20% 낮음/s)
+    assert.match(await p.innerText('[data-id=l2] .price-band'), /20% 높음/)
+    assert.match(await p.innerText('[data-id=l3] .price-band'), /표본 부족/)
+    assert.match(await p.innerText('[data-id=l4] .price-band'), /같음/)
+    assert.equal(
+      await p.getAttribute('[data-id=l0] .price-band a', 'href'),
+      '/trade/price/?game=genshin&from=studio&server=asia&char=a&char=b#price=10000',
+    )
     await shot('seller')
+    if (process.env.RL_SHOTS) {
+      for (const width of [390, 1440]) {
+        await p.setViewportSize({ width, height: 1500 })
+        await p
+          .locator('.ledger')
+          .screenshot({ path: path.join(process.env.RL_SHOTS, 'ledger' + width + '.png') })
+      }
+    }
     await p.click('.address .change-address')
     assert(await p.evaluate(() => document.activeElement.id === 'mgr-username-input'))
     assert.equal(await p.inputValue('#mgr-username-input'), 'seller')
@@ -357,6 +402,9 @@ const setup = () => {
     assert.match(await p.innerText('.metrics'), /매입가 미기록 1건 제외/)
     await p.click('[data-job-name=view]')
     await p.waitForSelector('.mine.grid .post-card')
+    assert.equal(await p.locator('.mine.grid .price-band').count(), 4)
+    assert.equal(await p.evaluate(() => window.priceCalls), 1)
+    await shot('sellerGrid')
     await p.click('[data-job-name=view]')
     await p.click('.chartTab button:last-child')
     await p.click('.period')
@@ -479,10 +527,11 @@ const setup = () => {
     for (const username of ['%zz', 'a%2Fb', 'abc&or=x', 'a'.repeat(21)]) {
       assert.equal((await mod.onRequest({ params: { username } })).status, 404)
     }
-    const oldShop = () => mod.onRequest({
-      params: { username: 'SHOP0002' },
-      request: new Request('https://resetlist.kr/shop/SHOP0002?ref=chat'),
-    })
+    const oldShop = () =>
+      mod.onRequest({
+        params: { username: 'SHOP0002' },
+        request: new Request('https://resetlist.kr/shop/SHOP0002?ref=chat'),
+      })
     for (const name of ['zzabhm', '별빛-2', '새주소']) {
       global.fetch = async (url) => {
         if (url.includes('User?')) return Response.json([])
@@ -498,7 +547,8 @@ const setup = () => {
       global.fetch = async (url) => Response.json(url.includes('User?') ? [] : target)
       assert.equal((await oldShop()).status, 404)
     }
-    global.fetch = async (url) => url.includes('User?') ? Response.json([]) : new Response(null, { status: 500 })
+    global.fetch = async (url) =>
+      url.includes('User?') ? Response.json([]) : new Response(null, { status: 500 })
     assert.equal((await oldShop()).status, 503)
     global.fetch = offersFetch
     assert.equal((await oldShop()).status, 200)

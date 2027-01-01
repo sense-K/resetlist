@@ -156,6 +156,9 @@
       : selected.size === 5
         ? '최대 5명까지 비교할 수 있어요.'
         : '선택한 캐릭터를 모두 포함하는 판매글만 집계해요.'
+    if (query.get('from') === 'studio')
+      el('hint').textContent +=
+        ' 여기서는 내 판매글과 다른 계정 유형도 포함해요. 판매자 센터의 유사 매물 통계와 다를 수 있어요.'
     suggest()
     refresh()
   }
@@ -223,6 +226,8 @@
     }
     el('server').disabled = false
     el('server').onchange = refresh
+    const initial = new URLSearchParams(location.hash.slice(1)).get('price')
+    if (/^[1-9]\d{0,8}$/.test(initial)) el('price').value = Number(initial).toLocaleString('ko-KR')
     el('price').oninput = compare
     el('query').oninput = suggest
     change()

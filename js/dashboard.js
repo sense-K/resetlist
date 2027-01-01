@@ -197,7 +197,7 @@ function sellerCard(l) {
   if (listView) return ledgerRow(l, actions)
   return listingCard(l, {
     status: statusPill(tradeStatus(l)),
-    actions: '<div class="cardbuttons">' + taskButton('cost', '매입가') + actions + '</div>',
+    actions: priceBand(l) + '<div class="cardbuttons">' + taskButton('cost', '매입가') + actions + '</div>',
   })
 }
 async function loadSeller(user, rooms) {
@@ -214,7 +214,7 @@ async function loadSeller(user, rooms) {
     marketRows(() =>
       db
         .from('Listing')
-        .select(marketFields + ',chatLocked,autoCompletedAt')
+        .select(marketFields + ',serverId,chatLocked,autoCompletedAt')
         .eq('userId', user.id)
         .order('createdAt', { ascending: false }),
     ),
@@ -285,7 +285,7 @@ async function loadSeller(user, rooms) {
   const tools =
     '<details id="management"><summary>판매 내역 · 일괄 관리</summary><section id="seller-tools" class="seller-box" hidden></section></details>'
   dashboard.innerHTML =
-    studioLayout(me, unread, notifications, empty, tools + filtersMarkup(listings)) +
+    studioLayout(me, unread, notifications, empty, tools + priceGuide() + filtersMarkup(listings)) +
     '<dialog id="item-menu"><h3>판매글 관리</h3><div></div><form method="dialog"><button class="primary">닫기</button></form></dialog>'
   const panel = marketEl('#management')
   const ready = mountSellerTools(listings).catch((err) => {
@@ -298,6 +298,7 @@ async function loadSeller(user, rooms) {
   inventoryMap = data?.inventory || {}
   renderAnalysis(data?.sales, days.data, listings)
   mountFilters(listings, sellerCard)
+  if (listings.some(priceEligible)) loadPrices(listings)
   const menu = marketEl('#item-menu')
   dashboard.onclick = async (e) => {
     const btn = e.target.closest('[data-job-name]')

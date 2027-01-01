@@ -358,5 +358,54 @@ function ledgerRow(l, actions) {
  <small title="${title}">${number ? '#' + safeMarket(number) + '　' : ''}${title}</small></div></a>
  <div class="amounts"><span><small>매입</small>${costButton}</span><span><small>판매</small>${formatPrice(l.price)}</span><span><small>예상 차익</small>${gain}</span></div>
  <span class="units">재고 ${l.stock ?? 1}개</span>${statusPill(tradeStatus(l))}
- <div class="cardbuttons">${actions}</div></article>`
+ <div class="cardbuttons">${actions}</div>${priceBand(l)}</article>`
+}
+
+let sellerPrices
+const priceEligible = (l) => l.status === 'active' && l.stock > 0 && l.price > 0 && l.game?.slug
+function priceGuide() {
+  return `<div class="price-guide">
+    <details><summary>유사 매물 비교 기준</summary>
+      <p>내 판매글을 제외하고 같은 게임과 계정 유형의 등록가를 비교해요. 서버를 지정했다면 같은 서버만, 보유 캐릭터는 최대 5명까지 모두 포함한 글만 집계해요. 돌계는 재화 종류도 맞춰요.</p>
+      <p>판매자 2명 이상, 판매글 5건 이상일 때 중앙값을 표시해요. 실제 거래 금액과 다를 수 있어요. 재화 수량과 육성 상태도 확인해 주세요.</p>
+    </details>
+    <a href="/trade/price/" target="_blank" rel="noopener">게임별 시세 비교 ${marketIcon('ext')}</a>
+  </div>`
+}
+function priceBand(l) {
+  if (!priceEligible(l)) return ''
+  const data = sellerPrices?.[l.id]
+  const params = new URLSearchParams({ game: l.game.slug, from: 'studio' })
+  if (l.serverId) params.set('server', l.serverId)
+  for (const id of data?.chars || []) params.append('char', id)
+  const url = '/trade/price/?' + params + '#price=' + Number(l.price)
+  let result = sellerPrices === undefined ? '집계 중…' : '비교 정보 없음'
+  if (sellerPrices === null) result = '집계 실패'
+  if (data) {
+    result = '표본 부족 · ' + Number(data.n) + '건'
+    if (data.median > 0) {
+      const gap = ((l.price - data.median) * 100) / data.median
+      const pct = Math.abs(gap).toLocaleString('ko-KR', { maximumFractionDigits: 1 })
+      const label =
+        gap === 0 ? '같음' : (pct === '0' ? '0.1% 미만' : pct + '%') + (gap > 0 ? ' 높음' : ' 낮음')
+      result = `중앙값 <b>${formatPrice(Math.round(data.median))}</b> · ${Number(data.n)}건
+        <strong class="${gap > 0 ? 'higher' : gap < 0 ? 'lower' : ''}">${label}</strong>`
+    }
+  }
+  return `<div class="price-band"><span>유사 매물</span><span>${result}</span>
+    <a href="${safeMarket(url)}" target="_blank" rel="noopener">시세 비교 ${marketIcon('ext')}</a></div>`
+}
+async function loadPrices(listings) {
+  // One request for the entire inventory. A slow comparison never blocks editing or chat.
+  try {
+    const { data, error } = await db.rpc('rl_seller_prices')
+    sellerPrices = error ? null : (data ?? null)
+  } catch {
+    sellerPrices = null
+  }
+  const byId = new Map(listings.map((l) => [l.id, l]))
+  marketRoot.querySelectorAll('.mine .price-band').forEach((el) => {
+    const l = byId.get(el.closest('[data-id]').dataset.id)
+    if (l) el.outerHTML = priceBand(l)
+  })
 }

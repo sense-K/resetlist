@@ -2824,3 +2824,13 @@ body .auth-wrap .auth-logo { display:flex; justify-content:center; color:var(--i
   .account-dropdown summary { padding:8px; gap:4px; font-size:13px; }
   .account-dropdown summary span { max-width:clamp(47px,calc(100vw - 270px),95px); }
 }
+
+/* Listing details and seller shops are independent links. */
+.listings-grid .card-main { display: flex; flex-direction: column; flex: 1; color: inherit; min-width: 0; }
+.listings-grid .card-shop-mini { margin: 0 11px; padding: 9px 0; gap: 5px; }
+.card-shop-mini .shop-label { overflow: hidden; text-overflow: ellipsis; }
+.card-shop-mini .visit-shop { margin-left: auto; font-weight: 700; color: #3654cd; }
+a.card-shop-mini { color: #526888; }
+a.card-shop-mini:hover .visit-shop { text-decoration: underline; }
+.game-price-link { display: inline-flex; align-items: center; color: #304ed3; font-weight: 700; font-size: 13px; padding: 7px 10px; background: #eff3ff; border-radius: 10px; }
+.game-price-link:hover { background: #e1eaff; }
