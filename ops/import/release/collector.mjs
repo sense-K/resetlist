@@ -165,7 +165,7 @@ export default {
       return new Response(null, { status: 403 })
     try {
       const body = await request.json()
-      if (body.op === 'health') return json({ version: 'catalog-resume-2' })
+      if (body.op === 'health') return json({ version: 'catalog-inventory-1' })
       if (body.op === 'probe') {
         const rows = await fetchCharacters()
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
