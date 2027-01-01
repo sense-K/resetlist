@@ -1,3 +1,4 @@
+import { rosterHost } from '../web-origins.mjs'
 import { publicUrl } from '../common.mjs'
 import { Buffer } from 'node:buffer'
 export * from '../common.mjs'
@@ -15,7 +16,7 @@ const hosts = new Set(
 if (globalThis.Deno?.env.get('SUPABASE_URL')) hosts.add(new URL(Deno.env.get('SUPABASE_URL')).hostname)
 export async function sourceFetch(url, init = {}, hops = 3) {
   const u = new URL(publicUrl(url))
-  if (!hosts.has(u.hostname)) throw Error('허용되지 않은 출처')
+  if (!hosts.has(u.hostname) && !rosterHost(u.hostname)) throw Error('허용되지 않은 출처')
   const r = await globalThis.fetch(u, { ...init, redirect: 'manual', signal: AbortSignal.timeout(14000) })
   if (r.status >= 300 && r.status < 400 && hops && r.headers.has('location')) {
     await r.body?.cancel()

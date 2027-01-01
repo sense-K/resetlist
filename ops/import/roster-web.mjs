@@ -1,0 +1,205 @@
+import { parse } from 'parse5'
+import { download, publicUrl, pool } from './net.mjs'
+import { publisher, rosterHost } from './web-origins.mjs'
+
+export const normalize = (s) =>
+  String(s || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^a-z가-힣0-9]/g, '')
+export const korean = (s) =>
+  typeof s === 'string' &&
+  /[가-힣]/.test(s) &&
+  /^[가-힣a-zA-Z0-9· ()_.:-]{1,45}$/.test(s) &&
+  !/캐릭터|바로가기|더보기|등급표|공략|목록|아이콘|로그인|로고|속성|이미지|미출시|키보|무기|장비|스킬/.test(s)
+export const readText = async (url, limit = 1600000) => (await download(url, limit)).toString('utf8')
+export function resolveImage(img, base) {
+  if (typeof img !== 'string' || !img.trim()) return null
+  const u = new URL(base)
+  if (u.hostname === 'raw.githubusercontent.com' && /^\/[^/]/.test(img)) {
+    const root = u.pathname.split('/').slice(0, 4).join('/') + '/'
+    const absolute = new URL(root + img.slice(1), u)
+    if (!absolute.pathname.startsWith(root)) throw Error('저장소 경로 이탈')
+    return publicUrl(absolute)
+  }
+  return publicUrl(new URL(img, u))
+}
+const attr = (n, k) => n.attrs?.find((a) => a.name === k)?.value || ''
+const children = (n) => n.childNodes || []
+function label(n, depth = 3) {
+  if (depth < 0 || ['script', 'style', 'noscript'].includes(n.tagName)) return ''
+  return (
+    n.value ||
+    children(n)
+      .slice(0, 12)
+      .map((x) => label(x, depth - 1))
+      .join(' ')
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+}
+const roster = /characters?|heroes|students|roster|operatives?|agents?|캐릭터|영웅|학생|도감/i
+function structured(data, add, depth = 0) {
+  if (!data || typeof data !== 'object' || depth > 9) return
+  for (const [k, v] of Object.entries(data)) {
+    if (
+      /^(characters?|heroes|students|roster|agents?|itemListElement)(List)?$/i.test(k) &&
+      Array.isArray(v)
+    ) {
+      for (const entry of v.slice(0, 1500)) {
+        const c = entry?.item || entry
+        if (!c || c.playable === false || c.released === false || c.npc) continue
+        const img = c.portrait || c.imageUrl || c.image || c.icon
+        add(c.nameKo || c.names?.ko || c.name, img?.url || img, c.releasedAt)
+      }
+    } else if (!Array.isArray(v)) structured(v, add, depth + 1)
+  }
+}
+// Read inert markup and JSON only. Exclude site navigation and unrelated image galleries.
+export function parseRoster(html, url, game) {
+  const root = parse(html),
+    nodes = [root],
+    rows = new Map(),
+    links = new Set(),
+    base = new URL(url)
+  const titles = []
+  for (const n of nodes) {
+    if (nodes.length > 45000) throw Error('도감 페이지가 너무 큽니다')
+    if (['title', 'h1'].includes(n.tagName)) titles.push(label(n))
+    if (attr(n, 'property') === 'og:title') titles.push(attr(n, 'content'))
+    if (!['footer', 'nav', 'aside', 'style', 'noscript'].includes(n.tagName)) nodes.push(...children(n))
+  }
+  const title = normalize(titles.join(' '))
+  const matched = [game.nameKo, game.nameEn].map(normalize).some((v) => v.length >= 2 && title.includes(v))
+  if (!matched) return { rows: [], links: [] }
+  const pageRoster = roster.test(base.pathname + ' ' + titles.join(' '))
+  function add(name, img, releasedAt) {
+    try {
+      if (typeof name !== 'string') return
+      name = name.trim()
+      if (!korean(name)) return
+      const imageUrl = resolveImage(img, url)
+      if (
+        !imageUrl ||
+        !rosterHost(new URL(imageUrl).hostname) ||
+        /placeholder|spacer|default\.|\.svg\b/i.test(imageUrl)
+      )
+        return
+      if (!rows.has(normalize(name))) rows.set(normalize(name), { nameKo: name, imageUrl, releasedAt })
+    } catch {
+      /* skip malformed asset */
+    }
+  }
+  for (const n of nodes) {
+    if (n.tagName === 'a') {
+      try {
+        const u = new URL(attr(n, 'href'), url)
+        if (
+          u.origin === base.origin &&
+          u.pathname !== base.pathname &&
+          roster.test(u.pathname + ' ' + label(n)) &&
+          !/news|event|notice|\.(png|webp|jpg)$/i.test(u.pathname)
+        ) {
+          u.hash = ''
+          links.add(publicUrl(u))
+        }
+      } catch {}
+    }
+    if (n.tagName === 'script' && /^(application\/(ld\+)?json)$/i.test(attr(n, 'type'))) {
+      try {
+        structured(JSON.parse(children(n)[0].value), add)
+      } catch {}
+    }
+    if (n.tagName !== 'img') continue
+    let context = '',
+      name = attr(n, 'data-name'),
+      link = '',
+      caption = ''
+    for (let el = n, i = 0; el && i < 5; el = el.parentNode, i++) {
+      context += ' ' + attr(el, 'class') + ' ' + attr(el, 'id')
+      if (el.tagName === 'a') link = attr(el, 'href')
+      name ||= attr(el, 'data-character-name') || attr(el, 'data-name')
+      const sibling = children(el).find(
+        (c) =>
+          /^(name|title|character-name|char-name|hero-name|caption|card-name)$/i.test(attr(c, 'class')) ||
+          c.tagName === 'figcaption',
+      )
+      if (sibling) caption ||= label(sibling)
+      if (['article', 'li', 'tr'].includes(el.tagName)) break
+    }
+    if (
+      /npc|weapon|monster|equipment|banner|avatar-user|logo|element-icon|skill-icon|recommend|advert|kibo/i.test(
+        context + ' ' + link,
+      )
+    )
+      continue
+    if (
+      !roster.test(context + ' ' + link) &&
+      !(pageRoster && (/card|portrait|gallery|wikitable/i.test(context) || link.startsWith('/wiki/')))
+    )
+      continue
+    add(
+      name || caption || attr(n, 'alt') || attr(n, 'title'),
+      attr(n, 'data-src') || attr(n, 'data-original') || attr(n, 'src'),
+    )
+  }
+  const counts = new Map()
+  for (const { imageUrl } of rows.values()) counts.set(imageUrl, 1 + (counts.get(imageUrl) || 0))
+  return {
+    rows: [...rows.values()].filter((c) => counts.get(c.imageUrl) === 1),
+    links: [...links].sort((a, b) => a.length - b.length),
+  }
+}
+export async function readPage(item, game, read = readText) {
+  let url = item.url
+  try {
+    let page = parseRoster(await read(url), url, game)
+    if (!page.rows.length && item.home && page.links.length) {
+      url = page.links[0]
+      page = parseRoster(await read(url), url, game)
+    }
+    return { ...item, url, rows: page.rows, status: page.rows.length ? '확인' : '정적 목록 없음' }
+  } catch (e) {
+    return { ...item, url, rows: [], status: e.message.match(/^HTTP \d{3}$/)?.[0] || '접속 또는 분석 실패' }
+  }
+}
+export function evidence(pages) {
+  return pages.map(({ label, url, rows, status }) => ({ label, url, count: rows.length, status }))
+}
+export async function findPages(game, read = readText) {
+  const choices = []
+  const names = [game.nameKo, game.nameEn].map(normalize).filter((v) => v.length > 1)
+  let english = game.nameEn
+  try {
+    const data = JSON.parse(
+      await read('https://raw.githubusercontent.com/sysilion/subculture-timeline/HEAD/data/games.json'),
+    )
+    const g = data.games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
+    if (g) {
+      english = g.nameEn || english
+      for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
+        if (!candidate) continue
+        try {
+          const u = new URL(publicUrl(candidate))
+          if (publisher(u.hostname)) {
+            choices.push({ label: '공식 홈페이지', url: u.origin + '/', home: true })
+            break
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+  const slug = String(english || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  if (/^[a-z][a-z0-9-]{2,57}$/.test(slug)) {
+    choices.push(
+      { label: '위키', url: 'https://' + slug + '.fandom.com/ko/wiki/캐릭터' },
+      { label: '위키', url: 'https://' + slug.replaceAll('-', '') + '.wiki.gg/ko/wiki/Characters' },
+      { label: '공략', url: 'https://www.prydwen.gg/' + slug + '/characters/' },
+    )
+  }
+  return pool(choices, (item) => readPage(item, { ...game, nameEn: english }, read), 3)
+}

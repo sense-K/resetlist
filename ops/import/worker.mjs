@@ -89,7 +89,7 @@ export async function prepare(db, g, options = {}) {
     (mode === 'sync' && (!g.result?.audited || Date.now() - Date.parse(g.result.audited) > 7 * 86400000))
   // For image repair, request upstream images even for the existing Uma roster.
   const input = audit && g.slug === 'umamusume' ? existing.map((c) => ({ ...c, imageUrl: null })) : existing
-  const { rows, source, discovered } = await (options.collect || collect)(g, input, g.sources, mode === 'preview')
+  const { rows, source, discovered, evidence } = await (options.collect || collect)(g, input, g.sources, mode === 'preview')
   const { changes, held, missing, fingerprint, token } = await plan({
     game: g,
     existing,
@@ -114,6 +114,7 @@ export async function prepare(db, g, options = {}) {
     mode,
     refreshed,
     source,
+    evidence,
     token: existing.length || changes.length ? token : null,
     total: rows.length,
     existing: existing.length,
