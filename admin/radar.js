@@ -1,22 +1,31 @@
 const radar = (() => {
   const el = (id) => document.getElementById(id)
-  const norm = (s) =>
-    String(s || '')
-      .normalize('NFKC')
-      .toLowerCase()
-      .replace(/[^a-z0-9가-힣]/g, '')
   let rows = []
   let connected = false
-  let autoChosen = false
-  el('catalog-auto').addEventListener('change', () => { autoChosen = true })
   function render() {
     const filter = el('radar-filter').value
-    const known = new Set(allGames.flatMap((g) => [norm(g.nameKo), norm(g.nameEn)]).filter(Boolean))
+    const drafts = el('radar-drafts')
+    const links = drafts.querySelector('.catalog-row')
+    links.replaceChildren()
+    const registered = new Set()
+    const listed = new Set()
+    for (const row of rows) {
+      const game = catalog.existing(row.item)
+      if (!game) continue
+      registered.add(row.key)
+      if (game.isActive || listed.has(game.id)) continue
+      listed.add(game.id)
+      const link = document.createElement('button')
+      link.className = 'btn-sm btn-gray'
+      link.textContent = game.nameKo + ' · ' + catalog.progress(game.id) + ' →'
+      link.onclick = () => catalog.showGame(game.id)
+      links.append(link)
+    }
+    drafts.hidden = !links.children.length
     const today = new Date(Date.now() + 32400000).toISOString().slice(0, 10)
     const active = rows.filter(
       (r) =>
-        !known.has(r.key) &&
-        !known.has(norm(r.item.nameEn)) &&
+        !registered.has(r.key) &&
         (r.item.date
           ? Date.parse(today) - Date.parse(r.item.date) < 61 * 86400000
           : Date.now() - Date.parse(r.first_seen) < 60 * 86400000),
@@ -47,9 +56,15 @@ const radar = (() => {
       add(
         'p',
         (x.date || '일정 미정') +
-          (x.released ? ' · 출시' : x.tentative ? ' · 잠정' : x.date > today ? ' · 출시 예정' : ' · 출시일 경과'),
+          (x.released
+            ? ' · 출시'
+            : x.tentative
+              ? ' · 잠정'
+              : x.date > today
+                ? ' · 출시 예정'
+                : ' · 출시일 경과'),
       )
-      const link = add('a', x.source + ' ↗')
+      const link = add('a', (x.source || '원문 보기') + ' ↗')
       if (x.url?.startsWith('https://')) link.href = x.url
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
@@ -58,7 +73,7 @@ const radar = (() => {
       const btn = (label, fn, primary = false) => {
         const b = add('button', label, controls)
         b.className = 'btn-sm ' + (primary ? 'btn-black' : 'btn-gray')
-        b.onclick = fn
+        b.onclick = () => fn(b)
       }
       async function mark(hidden) {
         const { error } = await db.from('GameRadar').update({ seen: true, hidden }).eq('key', r.key)
@@ -69,25 +84,9 @@ const radar = (() => {
         Object.assign(r, { seen: true, hidden })
         render()
       }
-      btn(
-        '게임 등록 →',
-        () => {
-          if (el('new-game-nameko').value && !confirm('작성 중인 게임 정보를 교체할까요?')) return
-          document.querySelector('[onclick="showSection(\'games\')"]').click()
-          document.querySelectorAll('[id^="new-game-"]').forEach((i) => (i.value = ''))
-          el('new-game-nameko').value = x.nameKo
-          el('new-game-nameen').value = x.nameEn || (/^[\x20-\x7e]+$/.test(x.nameKo) ? x.nameKo : '')
-          el('new-game-slug').value = String(x.slug || el('new-game-nameen').value)
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '')
-          if (x.icon && !x.icon.endsWith('.ico')) el('new-game-image').value = x.icon
-          el('catalog-auto').checked = connected
-          el('catalog-create').scrollIntoView()
-          mark(false)
-        },
-        true,
-      )
+      btn('비공개 등록 + 캐릭터 찾기', (b) => catalog.create(b, x), true)
+      btn('정보 수정 후 등록', () => catalog.editSuggestion(x))
+      add('p', '').setAttribute('role', 'alert')
       if (!r.seen) btn('읽음', () => mark(false))
       btn(r.hidden ? '복원' : '숨기기', () => mark(!r.hidden))
       list.append(card)
@@ -101,7 +100,6 @@ const radar = (() => {
     ])
     const state = latest.data
     connected = !!state?.checked && Date.now() - Date.parse(state.checked) <= 86400000
-    if (!autoChosen) el('catalog-auto').checked = connected
     el('catalog-connection').textContent = latest.error
       ? '수집기 상태를 확인하지 못했어요.'
       : connected
@@ -121,5 +119,11 @@ const radar = (() => {
             (Date.now() - Date.parse(state.checked) > 86400000 ? ' · 수집기 지연' : '')
     render()
   }
-  return { render, load, get connected() { return connected } }
+  return {
+    render,
+    load,
+    get connected() {
+      return connected
+    },
+  }
 })()

@@ -252,10 +252,39 @@
   </style>
 <link rel="stylesheet" href="/css/pages.css">
 <style>
+  #radar-list article {display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  #radar-list .catalog-row {gap:7px;margin:auto 0 0;padding-top:12px}
+  #radar-list .btn-sm,#radar-drafts .btn-sm,#catalog-panel .btn-sm {padding:9px 12px;border-radius:10px}
+  #radar-list .btn-black {width:100%;padding:12px;font-size:14px}
+  #radar-list .catalog-row {width:100%}
+  #radar-list button:disabled,#catalog-create button:disabled {opacity:.55;cursor:wait}
+  .radar-guide {margin:0 0 14px}
+  #radar-drafts .catalog-row {margin-bottom:0}
+  #catalog-create .catalog-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:15px 0}
+  #catalog-create .catalog-fields input,#catalog-create input[type=text],#catalog-paste textarea {width:100%;display:block;padding:11px;border:1px solid #cfddf4;border-radius:10px;background:white;font:inherit}
+  #catalog-create .catalog-fields input {margin-top:6px}
+  #catalog-create #catalog-create-error, #radar-list [role=alert] {color:#a03529}
+  #catalog-create #new-game-nameko {font-size:16px}
+  #catalog-details {scroll-margin:24px}
+  #catalog-panel .catalog-next {padding:16px;border-radius:14px;background:white;border:1px solid #d7e5ff;margin:12px 0}
+  #catalog-panel .catalog-next strong {color:#2440c3}
+  #catalog-panel .catalog-next p {margin:5px 0 0}
+  #catalog-paste {width:min(460px,92vw);margin:auto;color:#203662;font-size:14px;line-height:1.6}
+  #catalog-paste::backdrop {background:#13264e70}
+  #catalog-paste-error {color:#a03529}
+  #catalog-paste textarea {margin:10px 0;resize:vertical}
+  #catalog-paste .btn-sm {padding:10px 16px}
+  #catalog-panel .catalog-next .catalog-row {margin-bottom:0}
+  #catalog-panel #catalog-pick {flex:1;min-width:150px}
+  @media(max-width:540px){#catalog-submit {width:100%} #catalog-panel .catalog-next {padding:12px}}
   #radar-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}
   #radar-list article {border:1px solid #d7e5ff;border-radius:18px;padding:18px;background:linear-gradient(145deg,#eff5ff,#fff 55%);overflow-wrap:anywhere}
   #radar-list h3 {font-size:18px;margin:10px 0;color:#19284d}
-  #radar-list b,#radar-count {color:#3458ee}
+  #radar-list b {color:#3458ee}
+  #radar-count:not(:empty) {display:inline-block;background:#e4ebff;color:#173bc2;border-radius:12px;padding:1px 7px;font-size:12px}
+  #radar-list [role=alert]:empty {display:none}
+  #radar-filter {padding:7px 12px}
+  #catalog-details p,#radar-list h3 {word-break:keep-all;overflow-wrap:anywhere}
   #section-radar p,#radar-list span {font-size:13px;color:#576880;line-height:1.7}
   #radar-list a {font-size:13px;color:#3458ee}
   #radar-list .btn-black {background:#3552ec;border-radius:10px}
@@ -270,6 +299,7 @@
   #catalog-panel li {list-style:none;background:white;border-radius:10px;padding:8px}
   #catalog-panel img {width:36px;height:36px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px}
   #catalog-panel details,#catalog-create details {font-size:13px;margin:12px 0;cursor:pointer}
+  #catalog-panel #catalog-summary {display:block;border-top:1px solid #d7e5ff;padding-top:12px}
 </style>
 </head>
 <body>
@@ -311,49 +341,66 @@
         </div>
         <p>최근 60일과 향후 120일의 일정, 날짜 미정인 Steam 후보를 모아요. 출시일과 국내 서비스 여부는 원문에서 확인해 주세요.</p>
       </div>
+      <div id="radar-drafts" class="admin-card" hidden>
+        <strong>등록한 게임 이어서 설정하기</strong>
+        <div class="catalog-row"></div>
+      </div>
+      <p class="radar-guide">비공개로 등록하면 통합 서버가 생기고 캐릭터를 자동으로 찾아요. 검토 후 직접 공개할 수 있어요.</p>
       <div id="radar-list"></div>
     </div>
     <!-- 게임 관리 -->
     <div class="admin-section active" id="section-games">
       <div class="section-title">게임 관리</div>
       <div class="admin-card" id="catalog-create">
-        <div class="admin-card-title">01　새 게임 등록</div>
-        <div class="inline-form">
-          <input type="text" id="new-game-nameko" placeholder="게임 이름 (한국어)" style="width:140px;">
-          <input type="text" id="new-game-nameen" placeholder="게임 이름 (영문, 예: Genshin Impact)" style="width:180px;">
-          <input type="text" id="new-game-slug" placeholder="slug (영문, 예: genshin)" style="width:140px;">
-          <input type="text" id="new-game-emoji" placeholder="이모지" style="width:70px;">
-          <input type="text" id="new-game-image" placeholder="앱 아이콘 이미지 URL" style="width:240px;">
-          <input id="new-game-servers" placeholder="서버명 (쉼표로 구분, 기본 통합)">
-        </div>
+        <div class="admin-card-title">새 게임 등록</div>
         <div class="catalog-row">
-          <label><input type="checkbox" id="catalog-auto"> 캐릭터 도감 자동 탐색</label>
-          <p id="catalog-connection" role="status">수집기 연결 확인 중…</p>
-          <button class="btn-sm btn-black" onclick="catalog.create(this)">비공개 등록 후 캐릭터 설정 →</button>
+          <input type="text" id="new-game-nameko" aria-label="게임 이름" placeholder="게임 이름만 입력하세요" required>
+          <button class="btn-sm btn-black" id="catalog-submit" onclick="catalog.create(this)">비공개 등록 후 캐릭터 찾기</button>
         </div>
-        <p>게임과 서버를 먼저 만들고 캐릭터를 확인한 뒤 공개하세요. 자동 탐색을 끄면 직접 등록으로 이동해요.</p>
-        <details><summary>직접 도감 연결 (선택)</summary>
-          <div class="catalog-row"><input type="url" id="new-game-url" placeholder="한국어 JSON 주소"><input type="url" id="new-game-backup" placeholder="예비 JSON 주소"></div>
+        <p>기본 서버는 통합이에요. 캐릭터를 확인한 뒤 거래소에 공개하세요.</p>
+        <details id="catalog-options">
+          <summary>등록 정보 수정 · 서버, 아이콘, 주소 등</summary>
+          <div class="catalog-fields">
+            <label>영문명<input id="new-game-nameen" placeholder="없으면 게임 이름 사용"></label>
+            <label>거래소 주소<input id="new-game-slug" maxlength="60" placeholder="자동 생성"></label>
+            <label>서버<input id="new-game-servers" placeholder="통합 또는 한국, 일본"></label>
+            <label>아이콘 이미지<input id="new-game-image" type="url" placeholder="https://…"></label>
+            <label>기본 아이콘<input id="new-game-emoji" placeholder="🎮"></label>
+          </div>
+          <label><input type="checkbox" id="catalog-auto" checked> 등록 후 캐릭터 자동 탐색</label>
+          <details><summary>도감 주소 직접 지정 (선택)</summary>
+            <div class="catalog-row"><input type="url" id="new-game-url" placeholder="한국어 JSON 주소"><input type="url" id="new-game-backup" placeholder="예비 JSON 주소"></div>
+          </details>
         </details>
+        <p id="catalog-create-error" role="alert"></p>
       </div>
+      <dialog class="admin-card" id="catalog-paste" aria-labelledby="catalog-paste-title">
+        <div id="catalog-paste-title" class="admin-card-title"></div>
+        <p>줄바꿈이나 쉼표로 이름을 구분하세요. 중복된 이름은 한 번만 등록해요.</p>
+        <textarea id="catalog-names" rows="7" aria-label="캐릭터 이름 목록" placeholder="유나&#10;루미&#10;소라" autofocus></textarea>
+        <p id="catalog-paste-error" role="alert"></p>
+        <div class="catalog-row">
+          <button class="btn-sm btn-black" id="catalog-add-names">이름 등록</button>
+          <button class="btn-sm btn-gray" onclick="this.closest('dialog').close()">취소</button>
+        </div>
+      </dialog>
       <div class="admin-card" id="catalog-panel">
-        <div class="admin-card-title">02　캐릭터 자동화</div>
-        <span id="catalog-summary" aria-live="polite"></span>
-        <div class="catalog-row" id="catalog-tasks" aria-label="확인할 도감"></div>
+        <div class="admin-card-title">캐릭터 관리 및 거래소 공개</div>
         <div class="catalog-row"><select id="catalog-pick" aria-label="자동화 게임" onchange="catalog.pick()"></select>
           <button class="btn-sm btn-gray" onclick="catalog.refresh()">새로고침</button>
         </div>
-        <p>처음에는 출처와 후보를 확인하세요. 승인한 게임은 매일 오전 5시부터 순차 갱신해요. 직접 등록한 항목은 삭제하지 않아요.</p>
+        <div id="catalog-details" aria-live="polite"></div>
+        <p id="catalog-connection" role="status">수집기 연결 확인 중…</p>
         <details id="catalog-config"><summary>수집 주소 설정</summary>
           <p>주소를 비우면 기본 도감을 찾습니다. 직접 연결할 때는 한국 서버에 출시된 캐릭터의 공개 HTTPS JSON 배열을 사용하세요. 주소 변경은 미리보기부터 적용돼요.</p>
           <code>[{"id":"101","nameKo":"유나","tier":"S","imageUrl":"https://example.org/yuna.webp"}]</code>
           <div class="catalog-row"><input type="url" id="catalog-url" placeholder="기본 JSON 주소"><input type="url" id="catalog-backup" placeholder="예비 JSON 주소"></div>
         </details>
-        <div id="catalog-details" aria-live="polite">
-        </div>
+        <span id="catalog-summary" aria-live="polite"></span>
+        <div class="catalog-row" id="catalog-tasks" aria-label="확인할 도감"></div>
       </div>
       <div class="admin-card">
-        <div class="admin-card-title">03　게임 목록 · 공개 관리</div>
+        <div class="admin-card-title">게임 목록 · 공개 관리</div>
         <table class="admin-table">
           <thead>
             <tr>
@@ -809,12 +856,12 @@
   let selectedCurrencyGameId = null
 
   // ===== 섹션 전환 =====
-  function showSection(name) {
+  function showSection(name, focus) {
     document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'))
     document.querySelectorAll('.admin-nav-item').forEach(b => b.classList.remove('active'))
     document.getElementById('section-' + name).classList.add('active')
     document.querySelector(`.admin-nav-item[onclick="showSection('${name}')"]`)?.classList.add('active')
-    if (name === 'games') loadGames(selectedCharGameId ? selectedCharGameId+'/character' : undefined)
+    if (name === 'games') return loadGames(focus || (selectedCharGameId ? selectedCharGameId+'/character' : undefined))
     if (name === 'radar') radar.load()
     if (name === 'servers') { loadGamesForSelects(); loadServers() }
     if (name === 'characters') { catalog.selectReady=loadGamesForSelects(); loadAutoSyncStatus() }
@@ -824,10 +871,15 @@
   }
 
   // ===== 게임 로드 =====
+  let gameLoadVersion = 0
   async function loadGames(focus) {
-    const { data: games } = await db.from('Game').select('*').order('nameKo')
+    const seq = ++gameLoadVersion
+    const { data: games, error } = await db.from('Game').select('*').order('nameKo')
+    if (seq !== gameLoadVersion) return
+    if (error) return alert('게임 목록을 불러오지 못했어요. 다시 시도해 주세요.')
     allGames = games ?? []
     await catalog.refresh(allGames,focus)
+    if (seq !== gameLoadVersion) return
     radar.load()
     const tbody = document.getElementById('games-table-body')
     if (!games || games.length === 0) {
