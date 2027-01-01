@@ -1,4 +1,4 @@
-name: Resume discovery release and verify both rosters
+name: Finish discovery rollout with consistent portrait verification
 on:
   push:
     branches: [ops/rl-discovery-release]
@@ -8,7 +8,7 @@ permissions:
 concurrency: rl-discovery
 jobs:
   release:
-    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Resume discovery release and verify both rosters'
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Finish discovery rollout with consistent portrait verification'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:

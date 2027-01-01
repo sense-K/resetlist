@@ -160,7 +160,7 @@ async function main() {
     for (let n = 0; n < 20; n++) {
       try {
         const health = await call({ op: 'health' })
-        if (health.version === 'catalog-discovery-3.1' && (await call({ op: 'health' }, true)) === 403) {
+        if (health.version === 'catalog-discovery-3.2' && (await call({ op: 'health' }, true)) === 403) {
           ready = true
           break
         }

@@ -224,12 +224,13 @@ async function filesFor(repo, read) {
     const text = await read(fileUrl(repo, 'index.html'), 2_000_000)
     const list = text.match(/const DOLLS = \[([\s\S]*?)\n\];/)?.[1]
     if (!list || !text.includes('portraits/${d.name}.png')) throw err
-    return [...list.matchAll(/\{id:\d+, name:'([가-힣a-zA-Z0-9· -]{1,40})', cat:/g)].map(
+    const paths = [...list.matchAll(/\{id:\d+, name:'([가-힣a-zA-Z0-9· -]{1,40})', cat:/g)].map(
       (m) => 'portraits/' + m[1] + '.png',
     )
+    return { paths, inferredPaths: true }
   }
   if (!Array.isArray(data.tree) || data.truncated) throw Error('도감 구조 변경')
-  return data.tree
+  const paths = data.tree
     .filter(
       (f) =>
         f.type === 'blob' &&
@@ -240,6 +241,7 @@ async function filesFor(repo, read) {
         !excluded.test(f.path),
     )
     .map((f) => f.path)
+  return { paths, inferredPaths: false }
 }
 
 export async function replayRoster(recipe, source, read) {
@@ -251,11 +253,12 @@ export async function replayRoster(recipe, source, read) {
     source !== (file ? fileUrl(repo, file) : treeUrl(repo))
   )
     throw Error('도감 설정이 변경됐어요')
-  const files = await filesFor(repo, read)
+  const { paths: files, inferredPaths } = await filesFor(repo, read)
   if (file && !files.includes(file)) throw Error('도감 목록 형식 변경')
   const data = file ? JSON.parse(await read(source, 4_000_000)) : null
   const match = inferRoster(repo, files, file, data, recipe)
   if (!match) throw Error('저장한 도감 형식 변경')
+  if (inferredPaths) for (const row of match.rows) row.inferredPath = true
   return { ...match, reused: true }
 }
 
@@ -321,7 +324,8 @@ export async function searchRosters(game, read) {
     sorted,
     async ([repo]) => {
       try {
-        return { repo, files: await filesFor(repo, read) }
+        const { paths: files, inferredPaths } = await filesFor(repo, read)
+        return { repo, files, inferredPaths }
       } catch {
         return { repo, files: [] }
       }
@@ -331,12 +335,15 @@ export async function searchRosters(game, read) {
   const tasks = [],
     found = [],
     feeds = []
-  for (const { repo, files } of trees) {
+  for (const { repo, files, inferredPaths } of trees) {
     const lists = files.filter((x) => listFile.test(x) || /(^|\/)(catalog|names|index|data)\.json$/i.test(x))
     // Prefer structured metadata so a filename never overrides an explicit NPC or release flag.
     if (!lists.some((x) => listFile.test(x))) {
       const fallback = inferRoster(repo, files, '', null)
-      if (fallback) found.push(fallback)
+      if (fallback) {
+        if (inferredPaths) for (const row of fallback.rows) row.inferredPath = true
+        found.push(fallback)
+      }
     }
     const rank = (x) =>
       /characters\/catalog\.json$/i.test(x) ? 3 : listFile.test(x) ? 2 : /names\.json$/i.test(x) ? 1 : 0

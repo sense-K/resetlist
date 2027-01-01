@@ -100,6 +100,7 @@ export async function plan({
     })
   }
   const jobs = []
+  const absent = new Set()
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10)
   for (const row of rows) {
     const c = {
@@ -233,6 +234,9 @@ export async function plan({
         }
         if (!fields.imageUrl) {
           hold(c, !manualUpload && alternatives.length ? '이미지 재시도' : '이미지 확인 필요')
+          // The HTML fallback may list characters with no portrait in the directory.
+          // Keep them in the review log but do not treat guessed paths as source files.
+          if (!hit && c.inferredPath) absent.add(c.imageUrl)
           if (!hit) return
         }
       }
@@ -246,7 +250,12 @@ export async function plan({
       String(a.fields.tier).localeCompare(String(b.fields.tier)),
   )
   held.sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-  const fingerprint = hash(rows.map((r) => [sid(r), r.nameKo, r.tier]).sort())
+  const fingerprint = hash(
+    rows
+      .filter((r) => !absent.has(r.imageUrl))
+      .map((r) => [sid(r), r.nameKo, r.tier])
+      .sort(),
+  )
   const token = hash([
     game.slug,
     game.kind,

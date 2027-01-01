@@ -303,3 +303,42 @@ test('only the reviewed Korean model name survives fallback when public search i
   })
   assert.deepEqual(p.result.candidates.map((x) => x.name).sort(), ['OTs-14', '그로자', '웰로드'].sort())
 })
+
+test('switching between a tree and fallback with missing portraits keeps approval only for identical writes', async () => {
+  const gf = { ...game, nameKo: '소녀전선2', nameEn: '소녀전선2' }
+  const roster = ['하늘', '바다', '강물', '모래']
+  let fallback = false
+  let missing = true
+  const readText = async (url) => {
+    if (url.includes('/trees/')) {
+      if (fallback) throw Error('HTTP 429')
+      return tree(roster.slice(0, 3).map((n) => 'portraits/' + n + '.png'))
+    }
+    if (url.endsWith('/index.html'))
+      return (
+        'portraits/\${d.name}.png\nconst DOLLS = [\n' +
+        roster.map((n, i) => '{id:' + i + ", name:'" + n + "', cat:'support'}").join(',\n') +
+        '\n];'
+      )
+    throw Error('HTTP 404')
+  }
+  const run = (g) =>
+    prepare({ query: async () => ({ rows: [] }) }, g, {
+      collect: (...args) => collect(...args, { readText }),
+      read: async (url) => {
+        if (missing && decodeURIComponent(url).endsWith('모래.png')) throw Error('404')
+        return Buffer.from('ok')
+      },
+    })
+  const preview = await run(gf)
+  assert.equal(preview.result.candidates.length, 3)
+  const apply = { ...gf, request: 'apply', sources: preview.sources, result: preview.result }
+  fallback = true
+  const approved = await run(apply)
+  assert.equal(approved.result.held.length, 1)
+  assert.equal(approved.selected.length, 3)
+  missing = false
+  const changed = await run(apply)
+  assert.equal(changed.result.refreshed, true)
+  assert.equal(changed.selected.length, 0)
+})

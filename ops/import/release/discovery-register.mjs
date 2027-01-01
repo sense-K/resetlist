@@ -93,7 +93,7 @@ export async function register(db, call, t, report) {
       } catch (e) {
         issue = e.safe || 'upstream'
       }
-      if (j === 1 && t.slug === 'gfl2' && body.op === 'catalog' && body.game.request) {
+      if (!decoded && j === 1 && t.slug === 'gfl2' && body.op === 'catalog' && body.game.request) {
         report('Full image recheck after ' + tag + ' ' + issue)
         decoded ??= await fullCheck()
         body = { ...body, state: { ...body.state, checked: { ...body.state?.checked, ...decoded } } }
@@ -113,11 +113,11 @@ export async function register(db, call, t, report) {
             ? !Object.entries(a.pending.checked || {}).some(
                 ([u, v]) => !v && Object.values(t.images).includes(u),
               )
-            : a.result?.mode === mode &&
+            : (a.result?.mode === mode ||
+                (mode === 'apply' && a.result?.mode === 'preview' && a.result.refreshed)) &&
               a.result.source === t.source &&
               a.result.total >= count &&
               a.result.token &&
-              !a.result.refreshed &&
               a.result.held.every((x) => !Object.hasOwn(t.images, x.name)) &&
               a.result.candidates.every((x) => Object.hasOwn(t.images, x.name)),
         'catalog ' + mode + ' batch ' + (i + 1),
@@ -153,12 +153,37 @@ export async function register(db, call, t, report) {
     existing,
     game: { ...title, kind: 'character', request: 'preview', sources: [], result: {} },
   }
-  const preview = await catalog(previewBody)
+  decoded = await fullCheck()
+  let preview = await catalog({ ...previewBody, state: { checked: decoded } })
+  report(
+    'Preview total ' +
+      preview.result.total +
+      ' held ' +
+      preview.result.held.length +
+      ' confirmed ' +
+      preview.result.candidates.length,
+  )
+
   check(!preview.changes.length, 'preview writes')
-  const applied = await catalog({
-    ...previewBody,
-    game: { ...previewBody.game, sources: preview.sources, request: 'apply', result: preview.result },
-  })
+  let applied
+  for (let attempt = 0; attempt < 3; attempt++) {
+    check(
+      preview.result.candidates.length === count - existing.length &&
+        preview.result.candidates.every((x) => Object.hasOwn(t.images, x.name) && x.url === t.images[x.name]),
+      'preview portrait mismatch',
+    )
+    applied = await catalog({
+      ...previewBody,
+      game: { ...previewBody.game, sources: preview.sources, request: 'apply', result: preview.result },
+    })
+    if (applied.result.mode === 'apply') break
+    check(!applied.changes.length && equal(preview.result.recipe, applied.result.recipe), 'changed source')
+    report(
+      'Rechecking complete refreshed preview ' + applied.result.total + ' held ' + applied.result.held.length,
+    )
+    preview = applied
+  }
+  check(applied.result.mode === 'apply', 'unstable source')
   check(
     applied.result.token === preview.result.token && equal(applied.result.recipe, preview.result.recipe),
     'approval changed',
