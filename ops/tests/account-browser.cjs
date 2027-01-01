@@ -479,7 +479,29 @@ const setup = () => {
     for (const username of ['%zz', 'a%2Fb', 'abc&or=x', 'a'.repeat(21)]) {
       assert.equal((await mod.onRequest({ params: { username } })).status, 404)
     }
+    const oldShop = () => mod.onRequest({
+      params: { username: 'SHOP0002' },
+      request: new Request('https://resetlist.kr/shop/SHOP0002?ref=chat'),
+    })
+    for (const name of ['zzabhm', '별빛-2', '새주소']) {
+      global.fetch = async (url) => {
+        if (url.includes('User?')) return Response.json([])
+        assert(url.endsWith('/rpc/rl_shop_redirect?p_name=shop0002'))
+        return Response.json(name)
+      }
+      const moved = await oldShop()
+      assert.equal(moved.status, 302)
+      assert.equal(moved.headers.get('location'), '/shop/' + encodeURIComponent(name) + '?ref=chat')
+      assert.equal(moved.headers.get('cache-control'), 'no-store')
+    }
+    for (const target of ['', 'shop0002', '//elsewhere.invalid', '../admin']) {
+      global.fetch = async (url) => Response.json(url.includes('User?') ? [] : target)
+      assert.equal((await oldShop()).status, 404)
+    }
+    global.fetch = async (url) => url.includes('User?') ? Response.json([]) : new Response(null, { status: 500 })
+    assert.equal((await oldShop()).status, 503)
     global.fetch = offersFetch
+    assert.equal((await oldShop()).status, 200)
     const response = await mod.onRequest({ params: { username: 'luna' } })
     const html = await response.text()
     global.fetch = safeFetch

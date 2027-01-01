@@ -59,7 +59,7 @@ function errorPage(status, heading, msg) {
   )
 }
 
-export async function onRequest({ params }) {
+export async function onRequest({ params, request }) {
   let username
   try {
     username = decodeURIComponent(params.username ?? '').normalize('NFC').toLowerCase()
@@ -75,6 +75,21 @@ export async function onRequest({ params }) {
     const users = await supaGet(`User?username=eq.${slug}&select=id,username,nickname,shopBio&limit=1`)
     if (!users) throw Error('shop unavailable')
     const user = users[0]
+    if (!user && /^shop[0-9]{4}$/.test(username)) {
+      const current = await supaGet('rpc/rl_shop_redirect?p_name=' + slug)
+      if (typeof current !== 'string') throw Error('shop redirect unavailable')
+      if (current && current !== username && /^[a-z0-9가-힣-]{1,20}$/.test(current)) {
+        // Look up the current owner address on each visit, including after later edits.
+        const search = request ? new URL(request.url).search : ''
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: '/shop/' + encodeURIComponent(current) + search,
+            'Cache-Control': 'no-store',
+          },
+        })
+      }
+    }
     if (!user) return errorPage(404, '상점을 찾을 수 없어요', '주소를 다시 확인해 주세요.')
     const owner = encodeURIComponent(user.id)
     const [version, listings] = await Promise.all([
