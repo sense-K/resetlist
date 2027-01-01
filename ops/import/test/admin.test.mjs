@@ -95,6 +95,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
       ![
         '/admin/index.html',
         '/admin/catalog.js',
+        '/admin/catalog.css',
         '/admin/radar.js',
         '/css/style.css',
         '/css/pages.css',
@@ -115,7 +116,9 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     processJob(db, await claim(db), {
       collect: async () => ({
         source: 'test',
-        evidence: [{ label: '공식 홈페이지', url: 'https://example.org/characters', status: '확인', count: 1 }],
+        evidence: [
+          { label: '공식 홈페이지', url: 'https://example.org/characters', status: '확인', count: 1 },
+        ],
         rows: [{ nameKo: '루미', imageUrl: 'https://example.org/a.png' }],
       }),
       read: async () => Buffer.from('mock'),
@@ -146,6 +149,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await page.locator('[data-action=pause]').waitFor()
     assert.equal(await run(), 'ok')
     await click('새로고침')
+    await page.locator('#catalog-tools > summary').click()
     await page.locator('[data-action=pause]').click()
     await page.locator('[data-action=resume]').click()
     await page.locator('[data-action=pause]').waitFor()
@@ -228,6 +232,118 @@ test('admin browser: radar → draft → preview → approve → publish → dir
       (await db.query(`select slug from "Game" where "nameKo"='새로운 별'`)).rows[0].slug,
       /^game-[a-z0-9]+$/,
     )
+    // Exercise the operator queue with the same game having two catalog types.
+    const held = [
+      { name: '라피', reason: '이미지 재시도' },
+      { name: '아니스', reason: '이미지 재시도' },
+      { name: '네온', reason: '한국어 이름 확인' },
+      { name: '소다', reason: '출시 예정' },
+      { name: '라플라스', reason: '출시 예정' },
+    ]
+    const samples = [
+      [
+        'nikke',
+        '니케',
+        '✦',
+        {
+          source: 'nikke',
+          mode: 'sync',
+          total: 207,
+          existing: 208,
+          held,
+          added: Array(37).fill('추가'),
+          updated: 3,
+          missing: ['유지할 캐릭터'],
+        },
+      ],
+      ['umamusume', '우마무스메 프리티 더비', '🐴', { error: '서버에서 응답하지 않음' }],
+      [
+        'starrail',
+        '붕괴 스타레일',
+        '🚆',
+        { mode: 'preview', source: 'starrail', token: 'check', total: 1, candidates: [{ name: '단항' }] },
+      ],
+      ['silverpalace', '실버 팰리스', '🌙', { mode: 'sync' }],
+      ['genshin', '원신', '✧', { mode: 'sync', held: held.slice(3) }],
+      ['bluearchive', '블루 아카이브', '💠', { mode: 'sync' }],
+    ]
+    for (const [id, name, emoji, result] of samples) {
+      await db.query(
+        'insert into "Game"(id,slug,"nameKo","nameEn",emoji,"isActive")values($1,$1,$2,$3,$4,true)',
+        [id, name, id === 'silverpalace' ? 'Silver Palace' : id, emoji],
+      )
+      await db.query(
+        `insert into "CharacterSync"(game_id,result,enabled,checked,due)
+        values($1,$2,$3,now(),now()+interval '1 hour')`,
+        [id, result, result.mode !== 'preview'],
+      )
+    }
+    await db.exec(`insert into "CharacterSync"(game_id,kind,result)values('umamusume','support','{}');
+      update "RadarStatus" set checked=now();`)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.evaluate(() => loadGames())
+    const filter = (kind) => page.locator('[data-filter="' + kind + '"]')
+    const list = page.locator('#catalog-tasks button')
+    const guide = page.locator('#catalog-guide')
+    const panel = page.locator('#catalog-panel')
+    const capture = async (name) => {
+      if (process.env.RL_SHOTS) await panel.screenshot({ path: process.env.RL_SHOTS + '/' + name + '.png' })
+    }
+    await filter('approve').click()
+    assert.match(await guide.innerText(), /등록 후보 1건/)
+    assert.equal(await list.count(), 1)
+    await filter('error').click()
+    await list.filter({ hasText: '우마무스메' }).click()
+    assert.match(await guide.innerText(), /다시 동기화/)
+    assert.equal(await page.locator('#catalog-guide [data-action=sync]').count(), 1)
+    await filter('all').click()
+    await list.filter({ hasText: '니케' }).click()
+    assert.match(await guide.innerText(), /3건/)
+    await capture('catalog-default')
+    await page.locator('[data-action=held]').click()
+    assert.equal(await page.locator('#catalog-held li').count(), 3)
+    assert.match(await page.locator('#catalog-held').innerText(), /라피, 아니스/)
+    await capture('catalog-desktop')
+    await filter('hold').click()
+    assert.equal(await list.count(), 2)
+    await list.filter({ hasText: '원신' }).click()
+    assert.match(await guide.innerText(), /출시일까지|출시까지/)
+    await page.fill('#catalog-search', '실버팰리스')
+    assert.equal(await list.count(), 0)
+    await page.locator('[data-action=reset]').click()
+    await page.fill('#catalog-search', 'silver pa')
+    assert.equal(await list.count(), 1)
+    assert.match(await guide.innerText(), /할 일이 없어요/)
+    await page.selectOption('#catalog-visibility', 'private')
+    assert.equal(await list.count(), 0)
+    await page.evaluate(() => catalog.open('umamusume'))
+    assert.match(await page.innerText('.catalog-game'), /우마무스메/)
+    await page.fill('#catalog-search', '서포트')
+    assert.equal(await list.count(), 1)
+    assert.match(await page.innerText('.catalog-game'), /서포트/)
+    await page.fill('#catalog-search', '')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await filter('hold').click()
+    await list.filter({ hasText: '니케' }).click()
+    await page.locator('[data-action=held]').click()
+    await capture('catalog-mobile')
+    assert.ok(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth))
+    await page.setViewportSize({ width: 320, height: 720 })
+    assert.ok(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth))
+    await page.locator('[data-action=held]').click()
+    assert.equal(await page.locator('#catalog-held').isVisible(), false)
+    await page.locator('#catalog-config summary').click()
+    await page.fill('#catalog-url', 'https://example.org/unsaved')
+    await page.evaluate(() => catalog.refresh())
+    assert.equal(await page.inputValue('#catalog-url'), 'https://example.org/unsaved')
+    assert.equal(await filter('hold').getAttribute('aria-pressed'), 'true')
+    await db.exec(`update "CharacterSync" set result='{}' where game_id='nikke'`)
+    await page.evaluate(() => catalog.refresh())
+    assert.equal(await filter('all').getAttribute('aria-pressed'), 'true')
+    assert.match(await page.innerText('.catalog-game'), /니케/)
+    await filter('error').click()
+    assert.equal(await page.inputValue('#catalog-url'), '')
+    assert.equal(await page.locator('#catalog-config').evaluate((e) => e.open), false)
   } finally {
     assert.deepEqual(errors, [])
   }

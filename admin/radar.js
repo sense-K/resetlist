@@ -103,7 +103,7 @@ const radar = (() => {
     el('catalog-connection').textContent = latest.error
       ? '수집기 상태를 확인하지 못했어요.'
       : connected
-        ? '수집기 연결됨 · 자동 탐색 결과를 검토하고 승인할 수 있어요.'
+        ? '수집기 연결됨 · 매일 오전 5시부터 순서대로 수집해요.'
         : (state?.checked ? '수집기 지연' : '수집기 연결 대기 중') +
           ' · 캐릭터는 지금 직접 등록할 수 있어요. 자동 탐색 요청은 연결 후 처리돼요.'
     rows = items.data || []

@@ -275,7 +275,6 @@
   #catalog-paste textarea {margin:10px 0;resize:vertical}
   #catalog-paste .btn-sm {padding:10px 16px}
   #catalog-panel .catalog-next .catalog-row {margin-bottom:0}
-  #catalog-panel #catalog-pick {flex:1;min-width:150px}
   @media(max-width:540px){#catalog-submit {width:100%} #catalog-panel .catalog-next {padding:12px}}
   #radar-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}
   #radar-list article {border:1px solid #d7e5ff;border-radius:18px;padding:18px;background:linear-gradient(145deg,#eff5ff,#fff 55%);overflow-wrap:anywhere}
@@ -299,8 +298,8 @@
   #catalog-panel li {list-style:none;background:white;border-radius:10px;padding:8px}
   #catalog-panel img {width:36px;height:36px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px}
   #catalog-panel details,#catalog-create details {font-size:13px;margin:12px 0;cursor:pointer}
-  #catalog-panel #catalog-summary {display:block;border-top:1px solid #d7e5ff;padding-top:12px}
 </style>
+<link rel="stylesheet" href="/admin/catalog.css">
 </head>
 <body>
 
@@ -369,7 +368,7 @@
           </div>
           <label><input type="checkbox" id="catalog-auto" checked> 등록 후 캐릭터 자동 탐색</label>
           <details><summary>도감 주소 직접 지정 (선택)</summary>
-            <div class="catalog-row"><input type="url" id="new-game-url" placeholder="한국어 도감 또는 JSON 주소"><input type="url" id="new-game-backup" placeholder="예비 도감 주소"></div>
+            <div class="catalog-row"><input type="url" id="new-game-url" placeholder="한국어 도감 또는 JSON 주소"><input type="url" id="new-game-backup" aria-label="예비 도감 주소" placeholder="예비 도감 주소"></div>
           </details>
         </details>
         <p id="catalog-create-error" role="alert"></p>
@@ -385,19 +384,32 @@
         </div>
       </dialog>
       <div class="admin-card" id="catalog-panel">
-        <div class="admin-card-title">캐릭터 관리 및 거래소 공개</div>
-        <div class="catalog-row"><select id="catalog-pick" aria-label="자동화 게임" onchange="catalog.pick()"></select>
-          <button class="btn-sm btn-gray" onclick="catalog.refresh()">새로고침</button>
+        <div class="admin-card-title catalog-heading">캐릭터 관리 및 거래소 공개
+          <button class="btn-sm" onclick="loadGames()">새로고침</button>
         </div>
-        <div id="catalog-details" aria-live="polite"></div>
+        <div id="catalog-filters" role="group" aria-label="수집 상태 필터"></div>
+        <div class="catalog-layout">
+          <div>
+            <div class="catalog-search">
+              <input type="search" id="catalog-search" placeholder="게임 검색" aria-label="게임 검색">
+              <select id="catalog-visibility" aria-label="거래소 공개 상태">
+                <option value="">공개 여부</option><option value="public">공개</option><option value="private">비공개</option>
+              </select>
+            </div>
+            <div id="catalog-tasks" role="group" aria-label="게임별 수집 상태"></div>
+            <div id="catalog-summary" role="status"></div>
+          </div>
+          <div class="catalog-work">
+            <div id="catalog-details" aria-live="polite"></div>
+            <details id="catalog-config"><summary>수집 주소 설정</summary>
+              <p>비워 두면 기본 도감이나 공식 홈페이지·위키·공략에서 찾아요. 직접 지정할 때는 지원하는 사이트의 한국어 캐릭터 목록 또는 공개 HTTPS JSON 주소를 넣으세요. 주소 변경은 미리보기부터 적용돼요.</p>
+              <code>[{"id":"101","nameKo":"유나","tier":"S","imageUrl":"https://example.org/yuna.webp"}]</code>
+              <div class="catalog-row"><input type="url" id="catalog-url" aria-label="기본 도감 주소" placeholder="기본 도감 주소"><input type="url" id="catalog-backup" aria-label="예비 도감 주소" placeholder="예비 도감 주소"></div>
+              <button class="btn-sm btn-gray" id="catalog-source-preview" data-action="preview">이 주소로 다시 찾기</button>
+            </details>
+          </div>
+        </div>
         <p id="catalog-connection" role="status">수집기 연결 확인 중…</p>
-        <details id="catalog-config"><summary>수집 주소 설정</summary>
-          <p>비워 두면 기본 도감이나 공식 홈페이지·위키·공략에서 찾아요. 직접 지정할 때는 지원하는 사이트의 한국어 캐릭터 목록 또는 공개 HTTPS JSON 주소를 넣으세요. 주소 변경은 미리보기부터 적용돼요.</p>
-          <code>[{"id":"101","nameKo":"유나","tier":"S","imageUrl":"https://example.org/yuna.webp"}]</code>
-          <div class="catalog-row"><input type="url" id="catalog-url" placeholder="기본 도감 주소"><input type="url" id="catalog-backup" placeholder="예비 도감 주소"></div>
-        </details>
-        <span id="catalog-summary" aria-live="polite"></span>
-        <div class="catalog-row" id="catalog-tasks" aria-label="확인할 도감"></div>
       </div>
       <div class="admin-card">
         <div class="admin-card-title">게임 목록 · 공개 관리</div>
