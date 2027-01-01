@@ -357,14 +357,14 @@
           <input type="text" id="new-game-nameko" aria-label="게임 이름" placeholder="게임 이름만 입력하세요" required>
           <button class="btn-sm btn-black" id="catalog-submit" onclick="catalog.create(this)">비공개 등록 후 캐릭터 찾기</button>
         </div>
-        <p>기본 서버는 통합이에요. 캐릭터를 확인한 뒤 거래소에 공개하세요.</p>
+        <p>기본 서버는 통합이에요. 아이콘을 비워 두면 등록 후 스토어에서 자동으로 찾아요. 캐릭터를 확인한 뒤 거래소에 공개하세요.</p>
         <details id="catalog-options">
           <summary>등록 정보 수정 · 서버, 아이콘, 주소 등</summary>
           <div class="catalog-fields">
             <label>영문명<input id="new-game-nameen" placeholder="없으면 게임 이름 사용"></label>
             <label>거래소 주소<input id="new-game-slug" maxlength="60" placeholder="자동 생성"></label>
             <label>서버<input id="new-game-servers" placeholder="통합 또는 한국, 일본"></label>
-            <label>아이콘 이미지<input id="new-game-image" type="url" placeholder="https://…"></label>
+            <label>아이콘 이미지<input id="new-game-image" type="url" placeholder="비우면 스토어 자동 검색"></label>
             <label>기본 아이콘<input id="new-game-emoji" placeholder="🎮"></label>
           </div>
           <label><input type="checkbox" id="catalog-auto" checked> 등록 후 캐릭터 자동 탐색</label>

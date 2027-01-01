@@ -1,3 +1,4 @@
+import { findIcon } from './store-icon.mjs'
 // Stateless Pages worker. Only Supabase can schedule work and commit changes.
 // The deployment replaces the marker with a digest. Database credentials never leave Supabase/CI.
 import { prepare } from '../worker.mjs'
@@ -122,6 +123,7 @@ export default {
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
         return json({ count: rows.length, image: !!sample && (await checkImage(sample.imageUrl)) })
       }
+      if (body.op === 'icon') return json(await findIcon(body.game,checkImage))
       if (body.op === 'radar') return json(await radar(body.games))
       if (body.op === 'catalog') return json(await catalog(body))
       return new Response(null, { status: 400 })

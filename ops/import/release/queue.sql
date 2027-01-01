@@ -121,6 +121,66 @@ begin
  return case when ok then 'radar' else 'radar error' end;
 end$$;
 
+-- Store icon work is independent of roster approval, including manually managed games.
+create table if not exists rl.game_icon_jobs(
+ game_id text primary key references public."Game"(id) on delete cascade,
+ due timestamptz not null default now(), attempts int not null default 0,
+ request_id bigint, requested jsonb
+);
+revoke all on rl.game_icon_jobs from public,anon,authenticated;
+create or replace function rl.enqueue_icon() returns trigger language plpgsql security definer
+set search_path=pg_catalog as $$
+begin
+ insert into rl.game_icon_jobs(game_id) values(new.id) on conflict do nothing;
+ return new;
+end$$;
+revoke all on function rl.enqueue_icon() from public,anon,authenticated;
+create or replace trigger rl_game_icon after insert on public."Game" for each row
+ when (coalesce(new."imageUrl",'')='') execute function rl.enqueue_icon();
+
+create or replace function rl.icon_tick() returns void language plpgsql
+set search_path=pg_catalog as $$
+declare job rl.game_icon_jobs; reply record; req bigint; img text; info jsonb;
+begin
+ select * into job from rl.game_icon_jobs where due<=now() order by due limit 1 for update skip locked;
+ if not found then return; end if;
+ select jsonb_build_object('nameKo',"nameKo",'nameEn',"nameEn",'slug',slug) into info
+ from public."Game" where id=job.game_id and coalesce("imageUrl",'')='';
+ if not found then
+   delete from rl.game_icon_jobs where game_id=job.game_id;
+   return;
+ end if;
+ if job.request_id is not null and info=job.requested then
+   select status_code,content into reply from net._http_response where id=job.request_id;
+   if not found and job.due>now()-interval '4 minutes' then return; end if;
+   begin
+     if reply.status_code=200 and octet_length(reply.content)<8192 then
+       img:=reply.content::jsonb #>> '{icon,url}';
+     end if;
+   exception when invalid_text_representation then img:=null;
+   end;
+   if length(img)<=1024 and img ~ '^https://(is[1-9](-ssl)?[.]mzstatic[.]com|play-lh[.]googleusercontent[.]com|(cdn[.]cloudflare|shared[.]cloud|shared[.]akamai|cdn[.]akamai)[.]steamstatic[.]com)/[A-Za-z0-9_/.~+=-]+$' then
+     update public."Game" set "imageUrl"=img where id=job.game_id and coalesce("imageUrl",'')=''
+       and slug=info->>'slug' and "nameKo"=info->>'nameKo' and "nameEn" is not distinct from (info->>'nameEn');
+     if found then
+       delete from rl.game_icon_jobs where game_id=job.game_id;
+       return;
+     end if;
+   end if;
+   update rl.game_icon_jobs set attempts=attempts+1,request_id=null,requested=null,
+    due=now()+case when attempts=0 then interval '30 minutes' when attempts<7 then interval '1 day' else interval '7 days' end
+    where game_id=job.game_id;
+   return;
+ end if;
+ select net.http_post(url:=endpoint,headers:=jsonb_build_object('Content-Type','application/json','x-catalog-token',token),
+   body:=jsonb_build_object('op','icon','game',info),timeout_milliseconds:=90000)
+   into req from rl.catalog_http where id=1 and live;
+ if req is not null then
+   update rl.game_icon_jobs set request_id=req,requested=info,due=now()+interval '15 seconds' where game_id=job.game_id;
+ end if;
+end$$;
+revoke all on function rl.icon_tick() from public,anon,authenticated;
+
 -- One in-flight request at a time. A queued response has no authority to choose
 -- the game, approval token or DB operation. Never send user or listing data.
 create or replace function rl.catalog_dispatch() returns void language plpgsql
@@ -129,6 +189,13 @@ declare cfg rl.catalog_http; reply record; answer jsonb; result0 text; r uuid; p
 begin
  select * into cfg from rl.catalog_http where id=1 for update skip locked;
  if not found then return;end if;
+ if cfg.live then
+   begin
+     perform rl.icon_tick();
+   exception when others then
+     raise warning 'Icon lookup deferred (%)',sqlstate;
+   end;
+ end if;
  if cfg.request_id is not null then
    select status_code,content into reply from net._http_response where id=cfg.request_id;
    if not found and cfg.sent>now()-interval '4 minutes' then return; end if;

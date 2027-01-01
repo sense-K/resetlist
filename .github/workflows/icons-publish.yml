@@ -1,0 +1,65 @@
+name: Publish Promilia and deploy automatic store icons
+on:
+  push:
+    branches: [ops/rl-icons-publish]
+    paths: ['.github/workflows/icons-publish.yml']
+permissions:
+  contents: read
+concurrency: rl-icons-publish
+jobs:
+  release:
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Publish Promilia trade and activate store icons'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Validate release, source data and verified images
+        run: |
+          set -euo pipefail
+          node --test ops/tests/public-sitemap.mjs
+          bash ops/import/release/build.sh
+          node --test ops/import/test/icons.test.mjs
+          rsync -a --exclude='.git' --exclude='.github' --exclude='.claude' --exclude='node_modules' --exclude='ops' --exclude='.wrangler' --exclude='_deploy' ./ ./_deploy/
+      - name: Update the existing collector and verify its authorization
+        run: node ops/import/release/release-icons.mjs publish
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy admin and dynamic game SEO
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          test -n "$PROJECT"
+          ops/import/release/node_modules/.bin/wrangler pages deploy ./_deploy --project-name="$PROJECT" --branch=main --commit-dirty=true
+      - name: Enable automatic icons and open the verified trade
+        run: node ops/import/release/release-icons.mjs activate
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Check public domain, visibility and sitemap
+        if: success() || failure()
+        run: node ops/import/release/verify-public.mjs
+      - name: Check public store listings if icon search failed
+        if: failure()
+        run: |
+          node --input-type=module <<'JS'
+          import {playCards} from './ops/import/release/store-icon.mjs'
+          const q=encodeURIComponent('아주르 프로밀리아')
+          for(const url of ['https://itunes.apple.com/search?country=kr&entity=software&term='+q,'https://play.google.com/store/search?c=apps&hl=ko&gl=KR&q='+q,'https://apps.apple.com/kr/search?term='+q,'https://azurpromilia.nexon.com/']){
+            try{
+              const r=await fetch(url,{signal:AbortSignal.timeout(8000)})
+              const html=await r.text()
+              const ids=[...new Set([...html.matchAll(/(?:store\/apps\/details\?id=|\/id)([a-zA-Z0-9_.]{6,70})/g)].map(m=>m[1]))].slice(0,4)
+              const names=url.includes('itunes.')?JSON.parse(html).results.map(a=>a.trackName):playCards(html).map(a=>a.name)
+              console.log('::notice::'+new URL(url).hostname+' '+r.status+' '+html.length+' '+ids.join(',')+' '+names.slice(0,3).join(',').replace(/[^a-zA-Z0-9가-힣 ,]/g,''))
+            }catch{console.log('::notice::'+new URL(url).hostname+' unavailable')}
+          }
+          JS
