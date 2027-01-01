@@ -30,6 +30,8 @@ const request = async (body, t = token) =>
   )
 assert.equal((await request({}, 'wrong')).status, 403)
 global.fetch = async (url) => {
+  if (String(url).includes('items.json'))
+    return Response.json({ 1: { name: '성옥', icon: 'icon/item/900001.png' } })
   if (String(url).includes('characters.json'))
     return Response.json(
       Object.fromEntries(
@@ -54,6 +56,12 @@ global.fetch = async (url) => {
   return Response.json({ results: [], results_html: '' })
 }
 assert.equal((await (await request({ op: 'probe' })).json()).image, true)
+const currency = await (
+  await request({ op: 'currency', game: { slug: 'starrail', nameKo: '붕괴 스타레일' } })
+).json()
+assert.equal(currency.candidates[0].nameKo, '성옥')
+assert.equal(currency.candidates[0].ratePerUnit, 160)
+assert.match(currency.candidates[0].imageUrl, /900001.png$/)
 async function cycle() {
   const q = await one('select * from net.queue order by id desc limit 1')
   const result = await (await request(q.body)).json()

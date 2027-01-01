@@ -2,11 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { fixture } from './db.mjs'
+import { fixture, currencyFixture } from './db.mjs'
 import { claim, processJob } from '../worker.mjs'
 
 test('admin browser: radar → draft → preview → approve → publish → direct character', async (t) => {
   const db = await fixture()
+  const currencyRPC = await currencyFixture(db)
   t.after(() => db.close())
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
   t.after(() => browser.close())
@@ -38,7 +39,8 @@ test('admin browser: radar → draft → preview → approve → publish → dir
       source: 'Steam',
     },
   ])
-  await page.exposeFunction('query', async ({ table, filters, update, insert, rpc, args }) => {
+  await page.exposeFunction('query', async ({ table, filters, update, insert, remove, range, rpc, args }) => {
+    if (rpc === 'rl_currency_admin') return { data: await currencyRPC(args.g, args.action, args.payload) }
     if (rpc) {
       const sql =
         rpc === 'rl_catalog_create'
@@ -61,19 +63,43 @@ test('admin browser: radar → draft → preview → approve → publish → dir
         table,
       ),
     )
-    if (insert)
-      for (const row of [insert].flat())
-        await db.query('insert into "Character"(id,"gameId","nameKo","isActive")values($1,$2,$3,true)', [
-          row.id,
-          row.gameId,
-          row.nameKo,
-        ])
+    if (insert) {
+      const saved = []
+      for (const row of [insert].flat()) {
+        const cols = Object.keys(row)
+        assert.ok(cols.every((k) => /^[a-zA-Z]+$/.test(k)))
+        const sql =
+          'insert into "Character" ("' +
+          cols.join('","') +
+          '") values (' +
+          cols.map((_, i) => '$' + (i + 1)).join(',') +
+          ') returning id'
+        saved.push(...(await db.query(sql, Object.values(row))).rows)
+      }
+      return { data: saved }
+    }
+    if (table === 'Character' && (remove || update)) {
+      const cols = Object.keys(update || {})
+      assert.ok(cols.every((k) => /^[a-zA-Z]+$/.test(k)))
+      const values = [filters.id, filters.gameId, ...Object.values(update || {})]
+      const op = remove
+        ? 'delete from "Character"'
+        : 'update "Character" set ' + cols.map((k, i) => '"' + k + '"=$' + (i + 3)).join(',')
+      if (filters.updatedAt) values.push(filters.updatedAt)
+      const guard = filters.updatedAt ? ' and "updatedAt"=$' + values.length : ''
+      return {
+        data: (await db.query(op + ' where id=$1 and "gameId"=$2' + guard + ' returning id', values)).rows,
+      }
+    }
     if (update && table === 'Game')
       await db.query('update "Game" set "isActive"=$1 where id=$2', [update.isActive, filters.id])
     const data = (await db.query('select * from "' + table + '"')).rows.filter((r) =>
       Object.entries(filters).every(([k, v]) => r[k] === v),
     )
-    return { data: table === 'RadarStatus' ? data[0] : data, count: data.length }
+    return {
+      data: table === 'RadarStatus' ? data[0] : range ? data.slice(range[0], range[1] + 1) : data,
+      count: data.length,
+    }
   })
   await page.route('**/*', (route) => {
     const { origin, pathname } = new URL(route.request().url())
@@ -83,10 +109,14 @@ test('admin browser: radar → draft → preview → approve → publish → dir
         contentType: 'application/javascript',
         body: `
       const ADMIN_EMAIL='admin'
-      const db={auth:{getSession:async()=>({data:{session:{user:{email:ADMIN_EMAIL}}}})},
+      const db={auth:{getSession:async()=>({data:{session:{user:{email:ADMIN_EMAIL,id:'test-admin'}}}})},
+      storage:{from:bucket=>({
+        upload:async(path,blob)=>{window.uploaded=[bucket,path,blob.type];return {error:null}},
+        getPublicUrl:path=>({data:{publicUrl:'https://local.test/storage/'+path}})
+      })},
       rpc:(rpc,args)=>query({rpc,args}),
       from(table){const req={table,filters:{}}
-        return {select(){return this},order(){return this},limit(){return this},maybeSingle(){return this},
+        return {range(a,b){req.range=[a,b];return this},delete(){req.remove=true;return this},select(){return this},order(){return this},limit(){return this},maybeSingle(){return this},
          eq(k,v){req.filters[k]=v;return this},update(obj){req.update=obj;return this},insert(obj){req.insert=obj;return this},
          then(ok,fail){return query(req).then(ok,fail)}}}}
     `,
@@ -94,6 +124,9 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     if (
       ![
         '/admin/index.html',
+        '/admin/characters.js',
+        '/admin/currencies.js',
+        '/admin/characters.css',
         '/admin/catalog.js',
         '/admin/catalog.css',
         '/admin/radar.js',
@@ -162,9 +195,10 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await page.locator('[data-action=manual]').click()
     await page.waitForFunction(() => document.querySelector('#char-game-select').value)
     await page.fill('#new-char-name', '유나')
-    await page.locator('[onclick="addCharacter()"]').click()
+    await page.locator('#char-drawer .primary').click()
     await page.locator('#chars-table-body').getByText('유나').waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.click('[data-act=menu]')
     await click(/신작 대시보드/)
     await card('달빛').waitFor()
     await snapshot('mobile')
@@ -174,6 +208,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await page.locator('[data-action=pause]').waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     const draft = (await db.query(`select * from "Game" where "nameKo"='달빛'`)).rows[0]
+    assert.equal((await currencyRPC(draft.id)).games.find((g) => g.id === draft.id).state, 'queued')
     assert.equal(draft.nameEn, '달빛')
     assert.equal(draft.slug, 'steam-123456')
     assert.equal(draft.isActive, false)
@@ -394,6 +429,158 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     assert.equal(await inbox.locator('button').count(), 0)
     assert.match(await inbox.innerText(), /확인할 일이 없어요/)
     assert.equal(await page.locator('#catalog-issues').isVisible(), false)
+    await t.test(
+      'character management keeps game, search and visibility in sync with the saved roster',
+      async () => {
+        await db.exec(`
+        insert into "Character"(id,"gameId","nameKo","nameEn",tier,"isActive",kind)
+          select 'hero-'||i,'genshin','테스트 캐릭터 '||i,'Hero '||i,case when i%2=0 then 'S' else 'A' end,true,'character'
+          from generate_series(1,501) i;
+        insert into "ImportLog"(id,game,"ranAt",added,updated,detail)
+          values('genshin-log','genshin',now(),1,0,'{"added":["등록 확인"],"recovered":true}');`)
+        await page.locator('.admin-nav-item').filter({ hasText: '캐릭터 관리' }).click()
+        await page.locator('#char-game-select:enabled').waitFor()
+        await page.click('#char-game-select')
+        await page.fill('#char-pane input', 'genshin')
+        await page.locator('#char-options button').click()
+        await page.getByText('501명', { exact: true }).first().waitFor()
+        assert.equal(await page.locator('#chars-table-body .row').count(), 7)
+        await page.click('[aria-label="2페이지"]')
+        await page.click('#char-tools')
+        assert.equal(await page.locator('#genshin-meta-btn').isVisible(), true)
+        assert.equal(await page.locator('#sr-meta-btn').isVisible(), false)
+        await page.click('#char-pane [data-act=history]')
+        await page
+          .locator('#auto-sync-status')
+          .getByText(/등록 확인/)
+          .waitFor()
+        assert.match(await page.innerText('#auto-sync-status'), /자동 복구 완료/)
+        await page.keyboard.press('Escape')
+        await page.fill('#char-query', 'hero501')
+        await page.click('#char-filter')
+        await page.selectOption('#char-tier', 'S')
+        assert.match(await page.innerText('#chars-table-body'), /조건에 맞는/)
+        await page.selectOption('#char-tier', 'A')
+        await page.locator('#chars-table-body .edit').click()
+        await page.fill('#new-char-name', '수정한 캐릭터')
+        await page.fill('#new-char-element', '불')
+        await page.fill('#new-char-weaponType', '한손검')
+        await page.setInputFiles('#char-upload', {
+          name: 'picture.png',
+          mimeType: 'image/png',
+          buffer: readFileSync(new URL('../../../img/characters/endfield/ardelia.png', import.meta.url)),
+        })
+        await page.click('#char-drawer .primary')
+        await page.locator('#chars-table-body').getByText('수정한 캐릭터').waitFor()
+        const hero = async () => (await db.query(`select * from "Character" where id='hero-501'`)).rows[0]
+        assert.equal((await hero()).element, '불')
+        assert.equal((await hero()).weaponType, '한손검')
+        assert.match((await hero()).imageUrl, /test-admin\/character-.+\.webp$/)
+        assert.equal((await page.evaluate(() => window.uploaded))[2], 'image/webp')
+        assert.equal(await page.inputValue('#char-query'), 'hero501')
+        await page.selectOption('#char-state', 'true')
+        await page.click('.dots')
+        await page.click('[data-act=toggle]')
+        await page.locator('#chars-table-body .empty').waitFor()
+        assert.equal((await hero()).isActive, false)
+        await page.selectOption('#char-state', 'false')
+        await page.setViewportSize({ width: 360, height: 800 })
+        await page.locator('#chars-table-body .edit').click()
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+        await db.exec(`update "Character" set "updatedAt"=now(),"nameKo"='동시 변경' where id='hero-501'`)
+        await page.fill('#new-char-name', '나중에 저장한 변경')
+        await page.click('#char-drawer .primary')
+        await page.getByText(/목록이 변경되었거나/).waitFor()
+        assert.equal((await hero()).nameKo, '동시 변경')
+        await page.keyboard.press('Escape')
+        await page.evaluate(() => characters.refresh())
+        await page.click('.dots')
+        await page.click('[data-act=remove]')
+        await page.keyboard.press('Escape')
+        assert.ok(await hero())
+        await page.click('.dots')
+        await page.click('[data-act=remove]')
+        await page.click('[data-act=confirm-delete]')
+        await page.locator('#char-drawer').waitFor({ state: 'hidden' })
+        assert.equal(await hero(), undefined)
+        await page.click('#char-tools')
+        await page.click('#char-pane [data-act=catalog]')
+        await page.locator('#catalog-details').getByText(/원신/).first().waitFor()
+      },
+    )
+    await t.test(
+      'currency management: review, manual collection, upload, ordering and visibility',
+      async () => {
+        await page.setViewportSize({ width: 1280, height: 850 })
+        await page.click('#catalog-details [data-action=currencies]')
+        await page.locator('#currency-game').getByText(/원신/).waitFor()
+        await page.getByText('미수집', { exact: true }).waitFor()
+        await page.click('#currency-overview')
+        await page.selectOption('#currency-state', 'idle')
+        await page.fill('#currency-search', '원신')
+        await page.click('#currency-options [data-act=retry]')
+        await page.selectOption('#currency-state', 'queued')
+        await page.locator('#currency-options .chooser').filter({ hasText: '원신' }).click()
+        await page.locator('#currency-summary').getByText('수집 대기').waitFor()
+        await db.exec(`update rl.currency_jobs set due=now()+interval '1 day';
+         update rl.currency_jobs set due=now() where game_id='genshin';select rl.currency_tick();
+         insert into net._http_response(id,status_code,content)
+         select request_id,200,'{"candidates":[{"nameKo":"원석","ratePerUnit":160,"kind":"currency","source":"https://example.org/test"}]}'
+         from rl.currency_jobs where game_id='genshin';
+         update rl.currency_jobs set due=now() where game_id='genshin';select rl.currency_tick()`)
+        await page.click('#currency-summary [data-act=reload]')
+        await page.click('#currency-summary [data-act=review]')
+        await page.click('#currency-pane [data-act=candidate]')
+        assert.equal(await page.inputValue('#currency-rate'), '160')
+        await page.click('#currency-drawer .primary')
+        await page.locator('#currency-rows .name').getByText('원석').waitFor()
+        const list = async () => (await currencyRPC('genshin')).rows
+        assert.equal((await list())[0].ratePerUnit, 160)
+        await page.click('#currency-add')
+        await page.fill('#currency-name', '원 석')
+        await page.click('#currency-drawer .primary')
+        await page
+          .locator('#currency-error')
+          .getByText(/이미 등록/)
+          .waitFor()
+        await page.fill('#currency-name', '만남의 인연')
+        await page.fill('#currency-rate', '1')
+        await page.setInputFiles('#currency-upload', {
+          name: 'test.png',
+          mimeType: 'image/png',
+          buffer: readFileSync(new URL('../../../img/characters/endfield/ardelia.png', import.meta.url)),
+        })
+        await page.click('#currency-drawer .primary')
+        await page.locator('#currency-rows .name').getByText('만남의 인연').waitFor()
+        assert.match((await list())[1].imageUrl, /test-admin\/currency-.+\.webp$/)
+        await page.dragAndDrop('#currency-rows [data-index="0"] .handle', '#currency-rows [data-index="1"]')
+        await page.locator('#currency-rows [data-index="0"]').getByText('만남의 인연').waitFor()
+        assert.equal((await list())[0].nameKo, '만남의 인연')
+        await page.setViewportSize({ width: 360, height: 800 })
+        await page.fill('#currency-query', '원석')
+        await page.click('#currency-rows .dots')
+        await page.click('#currency-pane [data-act=toggle]')
+        await page.locator('#currency-rows .status.off').waitFor()
+        assert.equal((await list())[1].isActive, false)
+        await page.selectOption('#currency-filter', 'false')
+        await page.click('#currency-rows .edit')
+        await page.fill('#currency-rate', '')
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+        await page.click('#currency-drawer .primary')
+        await page.locator('#currency-drawer').waitFor({ state: 'hidden' })
+        assert.equal((await list())[1].ratePerUnit, null)
+        await page.click('#currency-rows .dots')
+        await page.click('#currency-pane [data-act=toggle]')
+        await page.locator('#currency-rows .empty').waitFor()
+        assert.equal((await list())[1].isActive, true)
+        await page.click('#currency-game')
+        await page.fill('#currency-search', '니케')
+        await page.locator('#currency-options .chooser').first().click()
+        await page.locator('#currency-game').getByText(/니케/).waitFor()
+        assert.equal(await page.inputValue('#currency-query'), '')
+        assert.equal(await page.locator('#currency-rows .row').count(), 0)
+      },
+    )
   } finally {
     assert.deepEqual(errors, [])
   }

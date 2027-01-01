@@ -58,12 +58,9 @@ function structured(data, add, pageRoster, depth = 0) {
   }
 }
 // Read inert markup and JSON only. Exclude site navigation and unrelated image galleries.
-export function parseRoster(html, url, game) {
+export function matchedPage(html, game) {
   const root = parse(html),
-    nodes = [root],
-    rows = new Map(),
-    links = new Set(),
-    base = new URL(url)
+    nodes = [root]
   const titles = []
   for (const n of nodes) {
     if (nodes.length > 45000) throw Error('도감 페이지가 너무 큽니다')
@@ -73,7 +70,15 @@ export function parseRoster(html, url, game) {
   }
   const title = normalize(titles.join(' '))
   const matched = [game.nameKo, game.nameEn].map(normalize).some((v) => v.length >= 2 && title.includes(v))
+  return { matched, nodes, titles }
+}
+export { label, attr }
+export function parseRoster(html, url, game) {
+  const { matched, nodes, titles } = matchedPage(html, game)
   if (!matched) return { rows: [], links: [] }
+  const rows = new Map(),
+    links = new Set(),
+    base = new URL(url)
   const pageRoster = roster.test(base.pathname + ' ' + titles.join(' '))
   function add(name, img, releasedAt) {
     try {
@@ -169,7 +174,7 @@ export async function readPage(item, game, read = readText) {
 export function evidence(pages) {
   return pages.map(({ label, url, rows, status }) => ({ label, url, count: rows.length, status }))
 }
-export async function findPages(game, read = readText) {
+export async function pageSources(game, read, currency = false) {
   const choices = []
   const names = [game.nameKo, game.nameEn].map(normalize).filter((v) => v.length > 1)
   let english = game.nameEn
@@ -191,13 +196,13 @@ export async function findPages(game, read = readText) {
     )
     const g = data.games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
     if (g) {
-      english = g.nameEn || english
+      english = g.nameEn || (currency && g.fullName?.match(/\(([a-zA-Z].+)\)$/)?.[1]) || english
       for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
         if (official(candidate)) break
       }
     }
   } catch {}
-  if (!choices.length) {
+  if (!choices.length || currency) {
     // Store metadata is a hint only. Recheck the name on both the store and the linked site.
     try {
       const id = game.slug?.match(/^steam-(\d+)$/)?.[1]
@@ -214,10 +219,13 @@ export async function findPages(game, read = readText) {
               encodeURIComponent(game.nameKo),
           ),
         )
-        const app = apps.results.find(
+        const matches = apps.results.filter(
           (a) => a.genreIds?.includes('6014') && names.includes(normalize(a.trackName)),
         )
-        if (app) official(app.sellerUrl, true)
+        const app = matches[0]
+        if (app && !choices.length) official(app.sellerUrl, true)
+        if (currency && matches.length === 1 && Number.isSafeInteger(app.trackId))
+          choices.push({ label: '앱스토어', url: 'https://apps.apple.com/kr/app/id' + app.trackId })
       }
     } catch {}
   }
@@ -227,10 +235,21 @@ export async function findPages(game, read = readText) {
     .replace(/^-|-$/g, '')
   if (/^[a-z][a-z0-9-]{2,57}$/.test(slug)) {
     choices.push(
-      { label: '위키', url: 'https://' + slug + '.fandom.com/ko/wiki/캐릭터' },
-      { label: '위키', url: 'https://' + slug.replaceAll('-', '') + '.wiki.gg/ko/wiki/Characters' },
-      { label: '공략', url: 'https://www.prydwen.gg/' + slug + '/characters/' },
+      { label: '위키', url: 'https://' + slug + '.fandom.com/ko/wiki/' + (currency ? '재화' : '캐릭터') },
+      {
+        label: '위키',
+        url:
+          'https://' +
+          slug.replaceAll('-', '') +
+          '.wiki.gg/ko/wiki/' +
+          (currency ? 'Currencies' : 'Characters'),
+      },
+      { label: '공략', url: 'https://www.prydwen.gg/' + slug + (currency ? '/guides/' : '/characters/') },
     )
   }
+  return choices
+}
+export async function findPages(game, read = readText) {
+  const choices = await pageSources(game, read)
   return pool(choices, (item) => readPage(item, game, read), 3)
 }

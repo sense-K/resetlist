@@ -84,7 +84,7 @@ const radar = (() => {
         Object.assign(r, { seen: true, hidden })
         render()
       }
-      btn('비공개 등록 + 캐릭터 찾기', (b) => catalog.create(b, x), true)
+      btn('비공개 등록 + 캐릭터·재화 찾기', (b) => catalog.create(b, x), true)
       btn('정보 수정 후 등록', () => catalog.editSuggestion(x))
       add('p', '').setAttribute('role', 'alert')
       if (!r.seen) btn('읽음', () => mark(false))

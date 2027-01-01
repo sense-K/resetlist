@@ -14,6 +14,18 @@ const mf = new Miniflare(
     script: js,
     compatibilityDate: '2025-09-01',
     outboundService: async (req) => {
+      if (req.url.endsWith('/WikiOutput/items.json')) {
+        assert.equal(req.headers.get('range'), 'bytes=0-131071')
+        const item = {
+          id: 770002,
+          names: { ko: '리액터 결정' },
+          type: { names: { en: 'Currency' } },
+          icon: '/icons/Item_L/icon_item_770002.png',
+        }
+        return new Response(JSON.stringify({ items: [item], extra: 'a'.repeat(180000) }))
+      }
+      if (req.url.endsWith('.webp'))
+        return new Response('RIFF1234WEBP', { headers: { 'content-type': 'image/webp' } })
       if (req.url.includes('characters.json'))
         return Response.json({ 501: { name: '별빛', rarity: 5, preview: 'star.png' } })
       if (req.url.endsWith('.png'))
@@ -36,6 +48,9 @@ try {
   const r = await check({ op: 'probe' })
   console.log('Workerd', r)
   assert.ok(r.image)
+  const silver = await check({ op: 'currency', game: { slug: 'silver-palace' } })
+  assert.equal(silver.candidates?.[0].nameKo, '리액터 결정', silver.error)
+  assert.match(silver.candidates[0].imageUrl, /770002.webp$/)
   const c = await check({
     op: 'catalog',
     game: { slug: 'starrail', kind: 'character', request: 'preview', result: {}, sources: [] },

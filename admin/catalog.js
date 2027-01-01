@@ -397,8 +397,10 @@ const catalog = (() => {
             : (labels[p.request || 'sync'] || '수집') + ' 진행 중',
         stalled(p)
           ? '수집기 연결 상태를 확인하세요. 계속 지연되면 중지 후 다시 요청하세요.'
-          : '완료되면 결과가 자동으로 표시돼요. 화면을 닫거나 다른 게임을 관리해도 괜찮아요.',
-        button('pause', p.request === 'preview' ? '탐색 중지' : '자동화 중지'),
+          : p.request === 'preview' && p.kind === 'character'
+            ? '재화도 함께 요청했어요. 재화 수집 확인에서 진행 상황을 볼 수 있어요.'
+            : '완료되면 결과가 자동으로 표시돼요. 화면을 닫거나 다른 게임을 관리해도 괜찮아요.',
+        button('pause', p.request === 'preview' ? '도감 탐색 중지' : '자동화 중지'),
       )
     if (kind === 'approve')
       return guide(
@@ -438,7 +440,7 @@ const catalog = (() => {
       return guide(
         esc(reviewLabel(items)),
         (items.length > 1 ? names + '<br>' : '') + (comparisons ? comparisons + '<br>' : '') + guidance,
-        button('manual', '등록 목록 확인', true),
+        button('roster', '등록 목록 확인', true),
       )
     }
     if (r.held?.length) {
@@ -621,6 +623,7 @@ const catalog = (() => {
       }
       <div class="catalog-row catalog-tools" ${deciding || (simple && review) ? 'hidden' : ''}>
         ${!busy && !game.isActive && !review && !choice.endsWith('/support') ? button('paste', '이름 붙여넣기') : ''}
+        ${!choice.endsWith('/support') ? button('currencies', '재화 수집 확인') : ''}
         ${!deciding ? button('manual', '캐릭터 직접 등록') : ''}
         ${!game.isActive ? button('radar', '신작 대시보드로') : ''}
       </div>
@@ -692,7 +695,7 @@ const catalog = (() => {
     const slug = el('new-game-slug')
     slug.placeholder = nameKo || nameEn ? address({ nameKo, nameEn }) : '자동 생성'
     el('catalog-submit').textContent = el('catalog-auto').checked
-      ? '비공개 등록 후 캐릭터 찾기'
+      ? '비공개 등록 후 캐릭터·재화 찾기'
       : '비공개 등록 후 직접 입력'
     el('catalog-create-error').textContent = ''
   }
@@ -804,16 +807,8 @@ const catalog = (() => {
     }
   }
   el('catalog-create').addEventListener('input', updateForm)
-  async function manual(id) {
-    document.querySelector('[onclick="showSection(\'characters\')"]').click()
-    await catalog.selectReady
-    el('char-game-select').value = id
-    selectedCharGameId = id
-    document
-      .querySelectorAll('#char-game-filter button')
-      .forEach((b, i) => b.classList.toggle('active', allGames[i]?.id === id))
-    await loadCharsForGame()
-    el('new-char-name').focus()
+  function manual(id, kind = 'character') {
+    return showSection('characters', { gameId: id, add: true, kind })
   }
   function revealReasons(btn, open) {
     btn.setAttribute('aria-expanded', String(open))
@@ -876,6 +871,7 @@ const catalog = (() => {
     }
     if (action === 'pause' && p?.enabled && !confirm('자동 수집을 중지할까요? 기존 캐릭터는 유지돼요.'))
       return
+    if (action === 'currencies') return showSection('currencies', { gameId: g })
     if (action === 'radar') return showSection('radar')
     if (action === 'paste') {
       const dialog = el('catalog-paste')
@@ -886,7 +882,8 @@ const catalog = (() => {
       dialog.showModal()
       return
     }
-    if (action === 'manual') return manual(g)
+    if (action === 'roster') return showSection('characters', { gameId: g })
+    if (action === 'manual') return manual(g, k)
     if (action === 'publish') {
       const { count, error } = await db
         .from('Character')

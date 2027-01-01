@@ -18,3 +18,22 @@ export async function fixture() {
   await db.exec(sql)
   return db
 }
+
+export async function currencyFixture(db) {
+  await db.exec(`
+    create schema rl; create schema net;
+    create table net._http_response(id bigint,status_code integer,content text,timed_out boolean,error_msg text);
+    create table net.queue(id bigserial,body jsonb);
+    create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$
+      insert into net.queue(body) values($3) returning id;$$;
+    create table "Currency"(id text primary key,"gameId" text references "Game"(id),"nameKo" text,"imageUrl" text,"ratePerUnit" int,"isActive" boolean,"sortOrder" int);
+    create table "ListingCurrency"("currencyId" text references "Currency"(id) on delete cascade,amount int);
+  `)
+  for (const name of ['queue', 'currency', 'currency'])
+    await db.exec(readFileSync(new URL('../release/' + name + '.sql', import.meta.url), 'utf8'))
+  await db.exec(
+    "insert into rl.catalog_http(id,endpoint,token,live) values(1,'https://test.pages.dev/tick','abc',true)",
+  )
+  return async (g, action = 'list', payload = {}) =>
+    (await db.query('select public.rl_currency_admin($1,$2,$3) result', [g, action, payload])).rows[0].result
+}

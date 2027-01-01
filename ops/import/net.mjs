@@ -17,21 +17,26 @@ const publicAgent = new Agent({
 })
 import { publicUrl } from './common.mjs'
 export * from './common.mjs'
-export async function download(url, limit = 8e6, redirects = 3) {
+export async function download(url, limit = 8e6, redirects = 3, prefixOnly = false) {
   const r = await guardedFetch(publicUrl(url), {
     dispatcher: publicAgent,
+    headers: prefixOnly ? { Range: 'bytes=0-' + (limit - 1) } : {},
     redirect: 'manual',
     signal: AbortSignal.timeout(15000),
   })
   if (!r.ok) {
     await r.body?.cancel()
     if (r.status >= 300 && r.status < 400 && redirects && r.headers.has('location'))
-      return download(new URL(r.headers.get('location'), url), limit, redirects - 1)
+      return download(new URL(r.headers.get('location'), url), limit, redirects - 1, prefixOnly)
     throw Error('HTTP ' + r.status)
   }
   const chunks = []
   let size = 0
   for await (const part of r.body) {
+    if (prefixOnly && size + part.length >= limit) {
+      chunks.push(part.subarray(0, limit - size))
+      break
+    }
     if ((size += part.length) > limit) throw Error('용량 초과')
     chunks.push(part)
   }

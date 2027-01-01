@@ -219,7 +219,7 @@ async function main() {
     'unexpected schedule or migration',
   )
   note('Profiles enabled ' + initial.enabled + ', previews ' + initial.previews)
-  const ddl = readFileSync('queue.sql', 'utf8')
+  const ddl = readFileSync('queue.sql', 'utf8') + '\n' + readFileSync('currency.sql', 'utf8')
   stage = 'Validate schema'
   await db.query('begin')
   await db.query(ddl)

@@ -244,6 +244,11 @@ begin
    exception when others then
      raise warning 'Icon lookup deferred (%)',sqlstate;
    end;
+   begin
+     if to_regprocedure('rl.currency_tick()') is not null then perform rl.currency_tick(); end if;
+   exception when others then
+     raise warning 'Currency lookup deferred (%)',sqlstate;
+   end;
  end if;
  if cfg.request_id is not null then
    select status_code,content,timed_out,error_msg into reply from net._http_response where id=cfg.request_id;

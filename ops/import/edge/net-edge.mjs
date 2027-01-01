@@ -17,7 +17,8 @@ const hosts = new Set(
 if (globalThis.Deno?.env.get('SUPABASE_URL')) hosts.add(new URL(Deno.env.get('SUPABASE_URL')).hostname)
 export async function sourceFetch(url, init = {}, hops = 3) {
   const u = new URL(publicUrl(url))
-  if (!hosts.has(u.hostname) && !rosterHost(u.hostname) && !storeAsset(u.hostname)) throw Error('허용되지 않은 출처')
+  if (!hosts.has(u.hostname) && !rosterHost(u.hostname) && !storeAsset(u.hostname))
+    throw Error('허용되지 않은 출처')
   const r = await globalThis.fetch(u, { ...init, redirect: 'manual', signal: AbortSignal.timeout(14000) })
   if (r.status >= 300 && r.status < 400 && hops && r.headers.has('location')) {
     await r.body?.cancel()
@@ -25,8 +26,12 @@ export async function sourceFetch(url, init = {}, hops = 3) {
   }
   return r
 }
-export async function download(url, limit = 8e6) {
-  const r = await sourceFetch(url)
+export async function download(url, limit = 8e6, redirects = 3, prefixOnly = false) {
+  const r = await sourceFetch(
+    url,
+    prefixOnly ? { headers: { Range: 'bytes=0-' + (limit - 1) } } : {},
+    redirects,
+  )
   if (!r.ok) {
     await r.body?.cancel()
     throw Error('HTTP ' + r.status)
@@ -34,6 +39,10 @@ export async function download(url, limit = 8e6) {
   const bytes = []
   let size = 0
   for await (const chunk of r.body) {
+    if (prefixOnly && size + chunk.length >= limit) {
+      bytes.push(chunk.subarray(0, limit - size))
+      break
+    }
     if ((size += chunk.length) > limit) throw Error('용량 초과')
     bytes.push(chunk)
   }
