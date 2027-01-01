@@ -17,6 +17,7 @@ test('Only published trade URLs are discoverable, including games with no guide'
     const filter = url.searchParams
     assert.equal(filter.get('isActive'), 'eq.true')
     if (url.pathname.endsWith('/Character')) {
+      if (filter.get('gameId') === 'eq.azur') return Response.json([{ nameKo: '난향자' }])
       assert.equal(filter.get('gameId'), 'in.("genshin")')
       return Response.json([{ gameId: 'genshin', slug: 'test' }])
     }
@@ -42,6 +43,15 @@ test('Only published trade URLs are discoverable, including games with no guide'
   const html = await (await page()).text()
   assert.match(html, /<title>.*아주르 프로밀리아/)
   assert.match(html, /name="description" content="아주르 프로밀리아/)
+  assert.match(html, /<title>아주르 프로밀리아 리세계·돌계 판매계정 [|] 리세리스트<[/]title>/)
+  assert.match(html, /<h1 .*아주르 프로밀리아 리세계·돌계 판매계정/)
+  assert.match(html, /class="seo-intro".*난향자.*아주르 돌계/)
+  assert.match(html, /name="keywords" content=".*아주르 리세계, 아주르 돌계/)
+  const structured = JSON.parse(html.match(/ld[+]json">(.+?)<[/]script>/)[1])
+  assert.equal(structured['@type'], 'CollectionPage')
+  assert.equal(structured.breadcrumb.itemListElement[1].item, structured.url)
+  azur.nameKo = '</script><script>alert(1)</script>'
+  assert.ok(!(await (await page()).text()).includes('<script>alert(1)'))
   assert.ok(html.includes('rel="canonical" href="https://resetlist.kr/trade/azurpromilia/"'))
 })
 test('Sitemap database errors are transient, not cacheable empty results', async (t) => {
