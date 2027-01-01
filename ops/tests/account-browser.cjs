@@ -10,7 +10,7 @@ const setup = () => {
   const user = mode ? { id: 'me', email: 'seller@example.invalid' } : null
   const me = {
     id: 'me',
-    username: mode === 'first' ? null : 'seller',
+    username: mode === 'first' ? localStorage.shopName : 'seller',
     nickname: '별빛모험가',
     avgRating: mode === 'first' ? null : 4.2,
     sellerGrade: mode === 'first' ? null : '우수 판매자',
@@ -137,7 +137,7 @@ const setup = () => {
           Game: games,
           Server: [server, { gameId: 'g1', nameKo: '한국' }],
           Listing: mode === 'first' ? [] : ads,
-          User: [me, { id: 'other', nickname: '구매 상대' }],
+          User: mode ? [me, { id: 'other', nickname: '구매 상대' }] : [],
           Trade: mode === 'first' ? [] : trades,
         }[t] || []
       return {
@@ -146,6 +146,12 @@ const setup = () => {
         },
         limit(n) {
           rows = rows.slice(0, n)
+          return this
+        },
+        insert(data) {
+          if (t !== 'User' || 'username' in data) throw Error('Expected a DB-assigned shop name')
+          localStorage.shopName = data.nickname.toLowerCase()
+          rows = [{ ...data, username: localStorage.shopName }]
           return this
         },
         update(data) {
@@ -253,10 +259,8 @@ const setup = () => {
         if (name === 'seller' || name === 'first') {
           assert(await p.isVisible('.address'))
           assert.equal(await p.locator('.mast a[href^="/shop/"],.profile a[href^="/shop/"]').count(), 0)
-          if (name === 'seller') {
-            assert.equal(await p.locator('main a[href^="/shop/"]').count(), 1)
-            assert(await p.isVisible('.address [data-job-name=copy]'))
-          } else assert(await p.isVisible('.address [data-job-name=address]'))
+          assert.equal(await p.locator('main a[href^="/shop/"]').count(), 1)
+          assert(await p.isVisible('.address [data-job-name=copy]'))
         }
         if (width > 970 && ['first', 'seller'].includes(name)) {
           const columns = await p.locator('.side > :is(button,a):visible').evaluateAll((nodes) =>
@@ -320,8 +324,15 @@ const setup = () => {
     assert.equal(await p.evaluate(() => localStorage.confirmURL), base + '/mypage/')
     assert.equal(await p.locator('.post-card').count(), 0)
     await shot('first')
+    const firstPath = '/shop/' + encodeURIComponent('별빛모험가')
+    assert.equal(await p.textContent('.address-url'), 'https://resetlist.kr/shop/별빛모험가')
+    assert.equal(await p.getAttribute('.address .shop-shortcut', 'href'), firstPath)
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await p.click('.address [data-job-name=copy]')
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), 'https://resetlist.kr' + firstPath)
     await p.click('[data-job-name=settings]')
     await p.waitForSelector('#mgr-username-input')
+    assert.equal(await p.inputValue('#mgr-username-input'), '별빛모험가')
     await p.keyboard.press('Escape')
     await p.evaluate(() => localStorage.clear())
     await p.goto(base + '/mypage/')
@@ -436,7 +447,7 @@ const setup = () => {
       note: 'private',
       cost: 233,
     }))
-    global.fetch = async (url) => {
+    const offersFetch = async (url) => {
       if (url.includes('User?'))
         return Response.json([
           {
@@ -451,6 +462,24 @@ const setup = () => {
       assert(url.includes('status=eq.active&game.isActive=eq.true&stock=gt.0'))
       return Response.json([...offers, { id: 'hidden-sale', status: 'sold' }])
     }
+    global.fetch = async (url) => {
+      if (url.includes('User?')) {
+        assert.equal(new URL(url).searchParams.get('username'), 'eq.별빛모험가')
+        return Response.json([{ id: 'me', username: '별빛모험가', nickname: '별빛모험가' }])
+      }
+      return Response.json([])
+    }
+    for (const username of ['별빛모험가', encodeURIComponent('별빛모험가')]) {
+      const shop = await mod.onRequest({ params: { username } })
+      assert.equal(shop.status, 200)
+      const body = await shop.text()
+      assert(body.includes('href="https://resetlist.kr' + firstPath + '"'))
+      assert(body.includes('data-name="별빛모험가"'))
+    }
+    for (const username of ['%zz', 'a%2Fb', 'abc&or=x', 'a'.repeat(21)]) {
+      assert.equal((await mod.onRequest({ params: { username } })).status, 404)
+    }
+    global.fetch = offersFetch
     const response = await mod.onRequest({ params: { username: 'luna' } })
     const html = await response.text()
     global.fetch = safeFetch

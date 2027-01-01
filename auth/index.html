@@ -43,6 +43,13 @@
       .market-ui .form-label {
         color: #24365b;
       }
+      #shop-address-hint {
+        display: block;
+        margin-top: 5px;
+        color: #53688f;
+        font-size: 12px;
+        word-break: keep-all;
+      }
       .market-ui .forgot-link,
       .market-ui .back-link {
         font-size: 13px;
@@ -135,7 +142,9 @@
                   id="signup-nickname"
                   maxlength="20"
                   placeholder="활동할 닉네임"
+                  aria-describedby="shop-address-hint"
                 />
+                <small id="shop-address-hint">닉네임으로 공개상점 주소가 만들어져요. 중복되면 숫자가 붙어요.</small>
               </div>
               <div class="form-group">
                 <label class="form-label" for="signup-email">이메일 <span style="color: red">*</span></label>

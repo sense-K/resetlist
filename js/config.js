@@ -307,14 +307,27 @@ const profileLoads = new Map()
 function ensureAccount(user) {
   if(!profileLoads.has(user.id)){
     const pending = (async()=>{
-      const {data,error}=await db.from('User').select('nickname,username').eq('id',user.id).maybeSingle()
-      if(error)throw error
-      if(data)return data
-      const meta=user.user_metadata
-      const nickname=meta?.nickname||meta?.full_name||meta?.name||user.email?.split('@')[0]||'사용자'
-      const result=await db.from('User').insert({id:user.id,nickname,isPhoneVerified:false,createdAt:new Date().toISOString()})
-      if(result.error && result.error.code!=='23505')throw result.error
-      return {nickname}
+      const profile = async () => {
+        const { data, error } = await db.from('User').select('nickname,username').eq('id', user.id).maybeSingle()
+        if (error) throw error
+        return data
+      }
+      const existing = await profile()
+      if (existing) return existing
+      const meta = user.user_metadata
+      // The first public nickname seeds the shop URL. Never derive it from the login email.
+      const nickname = [meta?.nickname, meta?.full_name, meta?.name]
+        .find(name => typeof name === 'string' && name.trim() && !name.includes('@'))?.trim() || '사용자'
+      const { data, error } = await db.from('User')
+        .insert({ id: user.id, nickname, isPhoneVerified: false, createdAt: new Date().toISOString() })
+        .select('nickname,username').single()
+      if (!error) return data
+      // Another tab may have created the same profile while this one was loading.
+      if (error.code === '23505') {
+        const saved = await profile()
+        if (saved) return saved
+      }
+      throw error
     })()
     profileLoads.set(user.id,pending)
     pending.catch(()=>profileLoads.delete(user.id))
