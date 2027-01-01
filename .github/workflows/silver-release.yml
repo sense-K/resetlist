@@ -1,0 +1,38 @@
+name: Deploy collector and register Silver Palace
+on:
+  push:
+    branches: [ops/rl-silver-release]
+    paths: ['.github/workflows/silver-release.yml']
+permissions:
+  contents: read
+concurrency: rl-silver-release
+jobs:
+  release:
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Deploy and register reviewed Silver Palace roster'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Validate release, source data and verified images
+        run: |
+          set -euo pipefail
+          bash ops/import/release/build.sh
+          node --test ops/import/test/roster.test.mjs
+          node ops/import/release/live-promilia.mjs ops/import/release/dist-review.json | sed "s/^::notice::/preflight /"
+          test -s ops/import/release/dist-review.json
+      - name: Update the existing collector and verify its authorization
+        run: node ops/import/release/release-promilia.mjs publish
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Register approved roster and verify daily sync
+        run: node ops/import/release/release-promilia.mjs register
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

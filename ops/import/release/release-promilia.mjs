@@ -1,3 +1,4 @@
+import { target, silver } from './registration-target.mjs'
 import pg from 'pg'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -57,10 +58,7 @@ async function connect() {
   }
 }
 async function main() {
-  ensure(
-    process.env.GITHUB_REF === 'refs/heads/ops/rl-promilia-release' && connectionString,
-    'Invalid release',
-  )
+  ensure(process.env.GITHUB_REF === target.ref && connectionString, 'Invalid release')
   await connect()
   const cfg = await one(
     `select token from rl.catalog_http where id=1 and live and endpoint=$1 and exists (select from cron.job where jobname='rl-catalog' and active)`,
@@ -68,20 +66,40 @@ async function main() {
   )
   ensure(cfg?.token, 'Expected active catalog')
   const candidate = await preflight(db)
+  if (silver && process.argv[2] === 'publish') {
+    const history = await one(
+      `select count(*)::int as failures,
+        (array_agg(case
+          when error like '%찾지 못%' or error like '%못 찾%' then 'no compatible roster'
+          when error like '%HTTP%' then 'HTTP or timeout'
+          when error like '%저장%' then 'save failed'
+          else 'other' end order by "ranAt" desc))[1] as reason
+      from public."ImportLog" where game=$1 and error is not null`,
+      [candidate.slug],
+    )
+    report(
+      'Prior failures ' +
+        history.failures +
+        ' / last ' +
+        (history.reason || 'none') +
+        ' / existing ' +
+        candidate.payload.existing.length +
+        ' / public ' +
+        candidate.public,
+    )
+  }
   const manifest = JSON.parse(readFileSync('dist-review.json', 'utf8'))
-  const approved = JSON.parse(readFileSync('reviewed.json', 'utf8'))
+  const approved = JSON.parse(readFileSync(target.manifest, 'utf8'))
   ensure(
-    approved.length === 23 &&
-      manifest.characters.length === 23 &&
-      approved.every(([id, name]) =>
+    approved.length === target.count &&
+      manifest.characters.length === target.count &&
+      approved.every(([id, name, en, tier]) =>
         manifest.characters.some(
           (c) =>
             c.id === id &&
             c.nameKo === name &&
-            c.imageUrl ===
-              'https://raw.githubusercontent.com/noire113-dev/Azur-Promilia-kibo-database/HEAD/assets/characters/' +
-                id +
-                '.webp',
+            c.imageUrl === target.image(id) &&
+            (!silver || (c.nameEn === en && c.tier === tier)),
         ),
       ),
     'Reviewed set changed',
@@ -151,9 +169,10 @@ async function main() {
       try {
         const req = structuredClone(candidate.payload)
         req.game.request = 'preview'
+        req.game.sources = []
         const check = await call(req)
         const list = check.pending?.list || check.result
-        if (list?.source === 'azurpromilia' && list.evidence?.length >= 3 && (await call({}, true)) === 403) {
+        if (list?.source === target.source && list.evidence?.length >= 3 && (await call({}, true)) === 403) {
           report(
             'Collector deployed, protected, live sources ' +
               list.evidence.map((p) => p.label + '=' + p.count).join(' '),
@@ -168,7 +187,7 @@ async function main() {
     ensure(false, 'No new collector response')
   } else {
     ensure(process.argv[2] === 'register', 'Mode')
-    stage = 'Register Promilia'
+    stage = 'Register ' + target.source
     const p = await register(db, call, manifest, report)
     stage = 'Verify schedule'
     const state = await one(
@@ -185,6 +204,28 @@ async function main() {
       body.state = res.pending
     }
     ensure(res?.result?.mode === 'sync' && res.changes?.length === 0, 'Repeat sync check')
+    if (silver) {
+      const totals = await one(
+        `select count(*)::int as n, count(distinct "nameKo")::int as names,
+      count(distinct "imageUrl")::int as images,count(distinct metadata->>'catalogId')::int as ids
+      from public."Character" where "gameId"=$1 and kind='character' and "isActive" and metadata->>'catalogId'=any($2::text[])`,
+        [p.id, approved.map((c) => c[0])],
+      )
+      ensure(
+        Object.values(totals).every((n) => n === target.count),
+        'Committed roster totals',
+      )
+      report(
+        'Live active ' +
+          totals.n +
+          ' unique names ' +
+          totals.names +
+          ' distinct images ' +
+          totals.images +
+          ' distinct IDs ' +
+          totals.ids,
+      )
+    }
     report('Daily scheduled ' + state.due + ' KST / repeat sync changes 0')
     stage = 'Verify trade visibility'
     const trade = 'https://resetlist.kr/trade/' + p.slug + '/'

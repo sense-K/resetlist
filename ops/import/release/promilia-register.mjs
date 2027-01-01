@@ -1,17 +1,23 @@
+import { target, silver } from './registration-target.mjs'
 // Single release. Previews are read-only. Both replies must match the reviewed roster.
 // Use the existing queue's approval and snapshot checks, with no schema or scheduler changes.
 import { isDeepStrictEqual } from 'node:util'
 const check = (ok, msg) => {
   if (!ok) throw Object.assign(Error(msg), { safe: msg })
 }
-const profile = `select g.id,g.slug,g."isActive" as public,s.revision,s.enabled,rl.catalog_payload(s.revision) payload
+const profile = `select g.id,g.slug,g."isActive" as public,s.revision,s.enabled,s.approved_sources is null as unapproved,s.result ? 'error' as failed,rl.catalog_payload(s.revision) payload
   from public."Game" g join public."CharacterSync" s on s.game_id=g.id and s.kind='character'
-  where replace(g."nameKo",' ','')='아주르프로밀리아'`
+  where replace(g."nameKo",' ','')=any($1::text[])`
 export async function preflight(db) {
-  const { rows } = await db.query(profile)
-  check(rows.length === 1, 'Expected exactly one registered Promilia profile, found ' + rows.length)
+  const { rows } = await db.query(profile, [target.names])
+  check(rows.length === 1, 'Expected exactly one matching game profile, found ' + rows.length)
   const p = rows[0]
-  check(/^[a-z0-9-]+$/.test(p.slug) && p.payload && !p.payload.game.sources.length, 'Check profile settings')
+  check(
+    /^[a-z0-9-]+$/.test(p.slug) &&
+      p.payload &&
+      (!p.payload.game.sources.length || (silver && p.unapproved && !p.enabled && p.failed)),
+    'Check profile settings',
+  )
   check(!p.payload.game.request || p.payload.game.request === 'preview', 'Active operator request')
   return p
 }
@@ -19,10 +25,11 @@ export async function preflight(db) {
 export async function register(db, call, manifest, report) {
   const current = await preflight(db)
   const expected = new Map(manifest.characters.map((c) => [c.nameKo, c]))
-  check(expected.size === 23, 'Source count changed')
+  check(expected.size === target.count, 'Source count changed')
   async function read(request, token) {
     const body = structuredClone(current.payload)
     body.game.request = request
+    body.game.sources = []
     if (token) body.game.result.token = token
     for (let n = 0; n < 10; n++) {
       const reply = await call(body)
@@ -33,7 +40,7 @@ export async function register(db, call, manifest, report) {
       const r = reply.result
       check(
         r?.mode === request &&
-          r.source === 'azurpromilia' &&
+          r.source === target.source &&
           r.token &&
           !r.refreshed &&
           !reply.sources?.length,
@@ -61,6 +68,11 @@ export async function register(db, call, manifest, report) {
     const known = expected.get(original?.nameKo || c.nameKo)
     check(known && (!c.id || original) && (!c.metadata || c.metadata.catalogId === known.id), 'Unreviewed ID')
     check(!c.imageUrl || c.imageUrl === known.imageUrl, 'Image mismatch')
+    if (silver)
+      check(
+        (!c.nameEn || c.nameEn === known.nameEn) && (!c.tier || c.tier === known.tier),
+        'Name or rarity changed',
+      )
     check(
       !original ||
         Object.keys(c).every(
@@ -80,8 +92,15 @@ export async function register(db, call, manifest, report) {
   await db.query('begin')
   try {
     await db.query("set local lock_timeout='5s'")
-    const locked = await db.query(profile + ' for update of s,g')
+    const locked = await db.query(profile + ' for update of s,g', [target.names])
     check(locked.rows.length === 1 && isDeepStrictEqual(current, locked.rows[0]), 'Concurrent profile change')
+    if (current.payload.game.sources.length) {
+      // Only supersede a failed, never-approved draft when the replacement is committed.
+      await db.query(
+        `update public."CharacterSync" set sources='{}' where game_id=$1 and kind='character' and approved_sources is null and not enabled`,
+        [current.id],
+      )
+    }
     for (const answer of [preview, applied]) {
       const mode = answer.result.mode
       const { rows } = await db.query(
@@ -119,6 +138,7 @@ export async function register(db, call, manifest, report) {
       check(
         matches.length === 1 &&
           matches[0].imageUrl &&
+          (!silver || matches[0].metadata?.catalogId === c.id) &&
           (matches[0].imageUrl === c.imageUrl ||
             current.payload.existing.some((x) => x.nameKo === name && x.imageUrl === matches[0].imageUrl)),
         'Portrait or unique name verification failed',

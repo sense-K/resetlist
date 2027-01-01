@@ -1,3 +1,4 @@
+import { target } from './registration-target.mjs'
 // Read-only end-to-end check of the production bundle. No Supabase, admin or deploy credentials.
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -12,10 +13,10 @@ const js = readFileSync(new URL('./dist/_worker.js', import.meta.url), 'utf8').r
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
 const info = (message) => console.log('::notice::' + message.replace(/[\r\n%]/g, ' '))
 const game = {
-  nameKo: '아주르 프로밀리아',
-  nameEn: 'Azur Promilia',
+  nameKo: target.nameKo,
+  nameEn: target.nameEn,
   kind: 'character',
-  slug: 'azurpromilia',
+  slug: target.source,
   sources: [],
   request: 'preview',
   result: {},
@@ -42,13 +43,14 @@ const { result } = preview
 info(result.evidence.map((p) => p.label + ' ' + p.status + ' ' + p.count + '건').join(' / '))
 info('preview ' + result.candidates.length + ' / held ' + result.held.length + ' / steps ' + preview.steps)
 assert.equal(preview.changes.length, 0)
-assert.ok(result.candidates.length >= 23)
+assert.ok(result.candidates.length >= target.count)
 const approved = await run({ ...game, request: 'apply', result })
 assert.equal(approved.result.mode, 'apply')
 assert.equal(approved.changes.length, result.candidates.length)
-const characters = approved.changes.map(({ metadata, nameKo, imageUrl, tier }) => ({
+const characters = approved.changes.map(({ metadata, nameKo, nameEn, imageUrl, tier }) => ({
   id: metadata.catalogId,
   nameKo,
+  nameEn,
   imageUrl,
   tier,
 }))
