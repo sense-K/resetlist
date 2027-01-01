@@ -1,6 +1,10 @@
 # 리세리스트 캐릭터 수집기와 신작 대시보드
 
-## 운영 구성
+## 현재 운영 구성
+
+현재 서버리스 배포는 [Cloudflare Pages 수집기와 Supabase Cron](release/README.md)을 사용한다. 아래의 Docker 방식이나 edge 디렉터리의 별도 설치 프로그램을 함께 실행하지 않는다.
+
+## 대안 구성 · 전용 Node 서버
 
 관리자는 기존 /admin/ 화면을 사용한다. 별도 Node 24 수집기 한 대가 Supabase에서 승인 요청과 실행 일정을 확인한다. GitHub Actions 예약, 워크플로 호출, 이미지 커밋, 사이트 재배포가 필요 없다. 일부 도감은 GitHub에 공개된 데이터 파일을 읽는다.
 
