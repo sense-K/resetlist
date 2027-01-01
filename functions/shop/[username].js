@@ -60,15 +60,19 @@ function errorPage(status, heading, msg) {
 }
 
 export async function onRequest({ params }) {
-  const usernameRaw = params.username ?? ''
-  const username = String(usernameRaw).toLowerCase()
-
-  if (!/^[a-z0-9-]{3,20}$/.test(username)) {
+  let username
+  try {
+    username = decodeURIComponent(params.username ?? '').normalize('NFC').toLowerCase()
+  } catch {
+    return errorPage(404, '상점을 찾을 수 없어요', '유효하지 않은 상점 주소예요.')
+  }
+  if (!/^[a-z0-9가-힣-]{1,20}$/.test(username)) {
     return errorPage(404, '상점을 찾을 수 없어요', '유효하지 않은 상점 주소예요.')
   }
 
   try {
-    const users = await supaGet(`User?username=eq.${username}&select=id,username,nickname,shopBio&limit=1`)
+    const slug = encodeURIComponent(username)
+    const users = await supaGet(`User?username=eq.${slug}&select=id,username,nickname,shopBio&limit=1`)
     if (!users) throw Error('shop unavailable')
     const user = users[0]
     if (!user) return errorPage(404, '상점을 찾을 수 없어요', '주소를 다시 확인해 주세요.')
@@ -83,7 +87,7 @@ export async function onRequest({ params }) {
     const name = user.nickname || username
     const title = name + ' 상점 | 리세리스트'
     const desc = user.shopBio || name + '의 판매 계정을 둘러보세요.'
-    const url = 'https://resetlist.kr/shop/' + username
+    const url = 'https://resetlist.kr/shop/' + slug
     const links = listings
       .map(
         (l) =>

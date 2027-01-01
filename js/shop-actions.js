@@ -76,7 +76,7 @@ function mgrRenderSettingsPanel(authUser, me) {
           <input type="text" id="mgr-username-input" value="${mgrEscapeHtml(username)}" placeholder="my-shop" maxlength="20"
             oninput="this.value = this.value.toLowerCase()">
         </div>
-        <div class="shop-form-hint">닉네임과 별개로 발급되는 주소예요. 영문 소문자·숫자·하이픈 3~20자로 설정할 수 있어요. 기존 주소를 변경하면 이전 공유 링크로는 내 상점에 들어올 수 없어요.</div>
+        <div class="shop-form-hint">닉네임을 바꿔도 주소는 유지돼요. 한글·영문 소문자·숫자·하이픈을 20자까지 쓸 수 있어요. 주소를 변경하면 이전 링크로는 내 상점에 들어올 수 없어요.</div>
       </div>
 
       <div class="shop-form-group">
@@ -161,14 +161,14 @@ async function mgrSaveNickname(userId) {
 
 async function mgrSaveShopSettings(userId) {
   const usernameInput = document.getElementById('mgr-username-input')
-  const username = usernameInput.value.trim().toLowerCase()
+  const username = usernameInput.value.trim().normalize('NFC').toLowerCase()
   usernameInput.value = username
 
-  if (!/^[a-z0-9-]{3,20}$/.test(username)) {
-    showShopMgrToast('아이디는 영문 소문자·숫자·하이픈 3~20자로 입력해주세요')
+  if (!/^[a-z0-9가-힣-]{1,20}$/.test(username)) {
+    showShopMgrToast('아이디는 한글·영문 소문자·숫자·하이픈으로 20자 이내로 입력해주세요')
     return
   }
-  if (SHOP_RESERVED_USERNAMES.includes(username)) {
+  if (username !== PAGE_USERNAME && SHOP_RESERVED_USERNAMES.includes(username)) {
     showShopMgrToast('사용할 수 없는 아이디예요')
     return
   }
