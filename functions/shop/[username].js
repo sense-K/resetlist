@@ -62,7 +62,9 @@ function errorPage(status, heading, msg) {
 export async function onRequest({ params, request }) {
   let username
   try {
-    username = decodeURIComponent(params.username ?? '').normalize('NFC').toLowerCase()
+    username = decodeURIComponent(params.username ?? '')
+      .normalize('NFC')
+      .toLowerCase()
   } catch {
     return errorPage(404, '상점을 찾을 수 없어요', '유효하지 않은 상점 주소예요.')
   }
@@ -100,9 +102,8 @@ export async function onRequest({ params, request }) {
       ? SUPABASE_URL + '/storage/v1/object/public/rl-banners/' + owner + '/banner.webp?v=' + version
       : 'https://resetlist.kr/img/guild/moon.webp'
     const name = user.nickname || username
-    const title = name + ' 상점 | 리세리스트'
-    const desc = user.shopBio || name + '의 판매 계정을 둘러보세요.'
     const url = 'https://resetlist.kr/shop/' + slug
+    const { title, desc, structured, summary } = shopSeo(name, user.shopBio, url, banner, listings)
     const links = listings
       .map(
         (l) =>
@@ -112,11 +113,13 @@ export async function onRequest({ params, request }) {
     const html = `<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="${listings.length ? 'index,follow' : 'noindex,follow'}">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}"><link rel="icon" href="/favicon.svg">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(banner)}">
 <meta name="twitter:card" content="summary_large_image">
+${structured ? '<script type="application/ld+json">' + JSON.stringify(structured).replace(/</g, '\\u003c') + '</script>' : ''}
 <link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/pages.css">
 <link rel="stylesheet" href="/css/home.css"><link rel="stylesheet" href="/css/storefront.css">
 </head><body class="market-page"><div id="navbar"></div>
@@ -124,7 +127,7 @@ export async function onRequest({ params, request }) {
  <section class="shophero">
   <img class="shopcover" alt="" src="${esc(banner)}" fetchpriority="high" onerror="this.onerror=null;this.src='/img/guild/moon.webp'">
   <h1>${esc(name)}</h1>
-  <p>${esc(desc)}</p>
+  <p>${esc(user.shopBio?.trim() || summary)}</p>
   <div class="shopactions">
    ${listings.length ? '<button id="ask"><i data-icon="chat"></i>판매자 문의</button>' : ''}
    <button id="share"><i data-icon="ext"></i>상점 공유</button>
@@ -148,6 +151,62 @@ export async function onRequest({ params, request }) {
   } catch {
     return errorPage(503, '상점을 불러올 수 없어요', '잠시 후 다시 시도해 주세요.')
   }
+}
+
+function shopSeo(name, bio, url, banner, listings) {
+  if (!listings.length) {
+    const summary = '현재 판매 중인 계정이 없어요.'
+    return { title: name + ' 상점 | 리세리스트', desc: bio?.trim() || summary, summary }
+  }
+  const counts = new Map()
+  const kinds = new Set()
+  const kind = (l) => (l.type === 'currency' ? '돌계' : '리세계')
+  for (const l of listings) {
+    const game = l.game?.nameKo
+    if (game) counts.set(game, (counts.get(game) || 0) + 1)
+    kinds.add(kind(l))
+  }
+  const games = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, 'ko'))
+  const focus = games.slice(0, 2).join('·') + (games.length > 2 ? ' 외' : '')
+  const types = ['리세계', '돌계'].filter((type) => kinds.has(type)).join('·')
+  const title = name + ' 상점 | ' + focus + ' ' + types + ' 판매 - 리세리스트'
+  const summary =
+    games.slice(0, 4).join(', ') +
+    (games.length > 4 ? ' 등' : '') +
+    ' ' +
+    types +
+    ' 판매글 ' +
+    listings.length +
+    '건을 확인하고 판매자에게 문의하세요.'
+  const desc = Array.from(name + ' 상점에서 ' + summary + (bio?.trim() ? ' ' + bio.trim() : ''))
+    .slice(0, 155)
+    .join('')
+  const structured = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    url,
+    description: desc,
+    image: banner,
+    inLanguage: 'ko-KR',
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: listings.length,
+      itemListElement: listings.map((l, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'Offer',
+          name: [l.game?.nameKo, l.server?.nameKo, kind(l)].filter(Boolean).join(' '),
+          url: 'https://resetlist.kr/listing/?id=' + encodeURIComponent(l.id),
+          price: l.price,
+          priceCurrency: 'KRW',
+          availability: 'https://schema.org/InStock',
+        },
+      })),
+    },
+  }
+  return { title, desc, summary, structured }
 }
 
 async function activeOffers(owner) {

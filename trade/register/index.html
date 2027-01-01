@@ -509,7 +509,8 @@
     if (selectedGame?.slug) q.set('game', selectedGame.slug)
     if (selectedServerId) q.set('server', selectedServerId)
     for (const id of Object.keys(selectedChars).slice(0,5)) q.append('char',id)
-    this.href = '/trade/price/?' + q
+    const price = document.getElementById('price-input').value.replaceAll(',', '')
+    this.href = '/trade/price/?' + q + (/^[1-9]\d{0,8}$/.test(price) ? '#price=' + price : '')
   })
   let selectedChars = {}  // { charId: { char, count } }
   let allChars = []

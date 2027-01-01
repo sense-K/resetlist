@@ -1284,3 +1284,44 @@ aside {
     font-size: 12px;
   }
 }
+
+.area .price-guide, .area .price-band {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #536789;
+  font-size: 12px;
+  font-weight: 570;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.area .price-guide { margin: 0 0 14px; }
+.area .price-guide summary { cursor: pointer; }
+.area .price-guide p { margin: 6px 0; max-width: 68ch; }
+.area :is(.price-guide, .price-band) a {
+  margin-left: auto;
+  color: #304fc7;
+  font-weight: 720;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.area :is(.price-guide, .price-band) a:hover { text-decoration: underline; }
+.area :is(.price-guide, .price-band) svg { width: 13px; height: 13px; }
+.area .price-band {
+  background: #f4f7ff;
+  border-radius: 10px;
+  padding: 7px 11px;
+  grid-column: 1 / -1;
+}
+.area .price-band b { color: #203252; }
+.area .price-band strong { margin-left: 5px; display: inline-block; }
+.area .price-band .higher { color: #b14a16; }
+.area .price-band .lower { color: #00765f; }
+.area .grid .price-band { margin-top: 9px; padding: 7px; }
+@media (max-width: 600px) {
+  .area .price-band { gap: 3px 6px; font-size: 11px; }
+  .area .price-guide { font-size: 11px; }
+  .area .grid .price-band > span:nth-child(2) { order: 1; width: 100%; }
+}

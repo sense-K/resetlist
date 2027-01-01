@@ -122,6 +122,12 @@ const setup = () => {
           true,
           page.url(),
         )
+      await page.goto(origin + '/trade/price/?game=nikke&server=kr&char=a&from=studio#price=32000')
+      await page.getByText(/판매자 센터의 유사 매물/).waitFor()
+      assert.equal(await page.inputValue('#market-price'), '32,000')
+      assert.equal(await page.inputValue('#market-server'), 'kr')
+      assert.equal(await page.locator('#market-picks button').count(), 1)
+      await fits()
       await page.goto(origin + '/trade/price/nikke/?char=a')
       await page.locator('#market-picks button').waitFor()
       await page.fill('#market-price', '69000')
