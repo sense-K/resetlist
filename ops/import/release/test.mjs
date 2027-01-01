@@ -9,7 +9,7 @@ const js = readFileSync('dist/_worker.js', 'utf8').replace(
 )
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
 const db = await fixture()
-await db.exec(`create schema rl;create schema net;create table net._http_response(id bigint,status_code integer,content text);
+await db.exec(`create schema rl;create schema net;create table net._http_response(id bigint,status_code integer,content text,timed_out boolean,error_msg text);
 create table net.queue(id bigserial,body jsonb);
 create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$
 insert into net.queue(body) values($3) returning id;$$;
@@ -153,6 +153,30 @@ assert.equal(await cycle(), 'pending')
 assert.equal(await cycle(), 'ok')
 assert.equal((await profile()).result.recovered, true)
 assert.equal((await profile()).request, null)
+// A transient transport failure must not discard earlier verified chunks.
+// Use a sync with a previous token and an image audit due.
+await db.exec(`update "CharacterSync" set result=result-'audited'`)
+await due()
+assert.equal(await cycle(), 'pending')
+await fail(null)
+assert.equal((await profile()).wait, 5)
+assert.equal((await profile()).result.error, '수집기 HTTP network')
+await due()
+const lastPayload = async () => (await one('select body from net.queue order by id desc limit 1')).body
+assert.equal(Object.keys((await lastPayload()).state.checked).length, 12)
+assert.equal(await cycle(), 'ok')
+assert.equal((await profile()).result.recovered, true)
+assert.equal((await one('select count(*)::int n from rl.catalog_batch')).n, 0)
+await db.exec(`update "CharacterSync" set result=result-'audited'`)
+await due()
+assert.equal(await cycle(), 'pending')
+await fail(503)
+await db.exec(`update "Character" set "updatedAt"=now() where "nameKo"='캐릭터0'`)
+await due()
+assert.equal((await lastPayload()).state, undefined)
+assert.equal(await cycle(), 'pending')
+assert.equal(await cycle(), 'ok')
+console.log('Passed: resume split sync after transport failure, reject stale checkpoint after edit')
 const game = {
   kind: 'character',
   slug: 'test',
@@ -206,6 +230,104 @@ global.fetch = async () => Response.json({ invalid: [] })
 assert.equal((await check()).fault, 'source')
 console.log(
   'Passed: bounded retries, rescheduled preview, pause, fresh approval, transient audit, fallback source and image, collision protection',
+)
+const adapterRun = async (slug, existing = [], state) =>
+  (
+    await request({
+      op: 'catalog',
+      game: { slug, kind: 'character', approved_slug: slug, sources: [], approved_sources: [], result: {} },
+      existing,
+      state,
+    })
+  ).json()
+let portraits = 0
+const url = 'https://images.microcms-assets.io/assets/uma.png'
+const staff = [
+  '하야카와 타즈나',
+  '아키카와 야요이',
+  '오토나시 에츠코',
+  '키류인 아오이',
+  '안심자와 사사미',
+  '카시모토 리코',
+  '사타케 메이',
+  '츠루기 료카',
+]
+const kakao = [
+  ...staff.map((name, i) => ({ idx: 9001 + i, name, eng: 'Staff ' + i })),
+  { name: '스페셜 위크', eng: 'Special Week' },
+]
+global.fetch = async (input) => {
+  const path = String(input)
+  if (path === 'https://umamusume.kakaogames.com/')
+    return new Response('<script src="/assets/data.v5.js"></script>')
+  if (path.endsWith('data.v5.js')) return new Response('const characterData=' + JSON.stringify(kakao))
+  if (path === 'https://umapyoi.net/api/v1/character')
+    return Response.json([{ game_id: 1, name_en: 'Special Week' }])
+  if (path.endsWith('/character/1')) return Response.json({ name_en: 'Special Week', thumb_img: url })
+  if (path === url) {
+    portraits++
+    return original(input)
+  }
+  return new Response(null, { status: 404 })
+}
+const uma = await adapterRun(
+  'umamusume',
+  staff.map((nameKo, i) => ({ id: 'npc' + i, nameKo })),
+)
+assert.equal(uma.result.total, 1)
+assert.equal(uma.result.imageFailures, 0)
+assert.deepEqual(uma.result.missing, [])
+assert.deepEqual(uma.result.added, ['스페셜 위크'])
+assert.equal(uma.changes[0].imageUrl, url)
+assert.equal(portraits, 1)
+kakao.push({ name: '실제 신규', eng: 'New Horse' })
+const audited = await adapterRun('umamusume', [{ ...uma.changes[0], id: 'hero' }])
+assert.equal(portraits, 2)
+assert.deepEqual(
+  audited.result.held.map((x) => x.name),
+  ['실제 신규'],
+)
+assert.equal(audited.result.imageFailures, 1)
+let nameCalls = 0,
+  detailCalls = 0
+const names = Array.from({ length: 15 }, (_, i) => '캐릭터' + i)
+global.fetch = async (input) => {
+  const u = new URL(input)
+  const name = u.searchParams.get('query')
+  if (name === 'names') {
+    nameCalls++
+    return Response.json(names)
+  }
+  detailCalls++
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  return Response.json({ name, rarity: 5, images: {} })
+}
+const roster = names.map((nameKo, i) => ({
+  id: 'g' + i,
+  nameKo,
+  imageUrl: 'https://example.org/storage/hero.png',
+}))
+const batch = await adapterRun('genshin', roster)
+assert.equal(nameCalls, 1)
+assert.equal(Object.keys(batch.pending.details).length, 12)
+assert.equal((await adapterRun('genshin', roster, batch.pending)).result.total, 15)
+assert.equal(detailCalls, 30)
+const clock = Date.now
+let time = clock()
+try {
+  Date.now = () => time
+  const normal = global.fetch
+  global.fetch = async (input) => {
+    time += 15000
+    return normal(input)
+  }
+  const slow = await adapterRun('genshin')
+  assert.equal(Object.keys(slow.pending.details).length, 1)
+} finally {
+  Date.now = clock
+}
+console.log(
+  'Passed: non-playable Uma staff, live image host, genuine missing portraits, slow and parallel Genshin batches',
 )
 await db.close()
 console.log(

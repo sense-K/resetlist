@@ -30,13 +30,16 @@ create or replace function rl.catalog_finish(r uuid,snap text,answer jsonb) retu
 language plpgsql set search_path=pg_catalog,public as $$
 declare s public."CharacterSync"; slug0 text; changes jsonb; res jsonb; fields jsonb;
  msg text; source_list text[]; enabled_now boolean; n integer; i record; note text;
+ payload jsonb; next_revision uuid;
  reason text; retry_delay interval; next_request text; retries integer;
 begin
  select * into s from public."CharacterSync" where revision=r for update;
  if not found then return 'cancelled'; end if;
  select slug into slug0 from public."Game" where id=s.game_id for share;
  msg:=left(answer->>'error',180);
- if md5(rl.catalog_payload(r)::text) is distinct from snap then
+ payload:=rl.catalog_payload(r);
+ if md5(payload::text) is distinct from snap then
+   delete from rl.catalog_batch where revision=r;
    update public."CharacterSync" set lease_until=null,revision=gen_random_uuid() where revision=r;
    return 'changed';
  end if;
@@ -84,7 +87,6 @@ begin
    res:=jsonb_build_object('mode',coalesce(s.request,'sync'),'error',msg,'audited',s.result->'audited');
    note:='동기화 실패'; source_list:=s.sources;
  end if;
- delete from rl.catalog_batch where revision=r;
  n:=case when msg is null then 0 else s.failures+1 end;
  enabled_now:=msg is null and res->>'mode'='apply';
  -- Only the DB controls the retry budget. A failed approval is never replayed:
@@ -130,7 +132,17 @@ begin
   fingerprint=coalesce(answer->>'fingerprint',fingerprint),
   due=case when retry_delay is not null then now()+retry_delay else
    (date_trunc('day',now() at time zone 'UTC'+interval '4 hours')+interval '20 hours') at time zone 'UTC' end
- where revision=r;
+ where revision=r returning revision into next_revision;
+ -- Only resume a trusted, unchanged automatic sync. A failed job clears
+ -- the preview token, so derive the next snapshot from the ORIGINAL input
+ -- (not a potentially edited roster). Dispatch verifies this hash again.
+ if reason='network' and retry_delay is not null and s.enabled
+    and coalesce(s.request,'sync')='sync' and s.approved_slug=slug0 and s.approved_sources=s.sources then
+   update rl.catalog_batch set revision=next_revision,touched=now(),
+     snapshot=md5(jsonb_set(payload,'{game,result,token}','null'::jsonb)::text)
+     where revision=r and snapshot=snap;
+ end if;
+ delete from rl.catalog_batch where revision=r;
  insert into public."ImportLog"(id,"ranAt",game,added,updated,error,detail)
  values(gen_random_uuid()::text,now(),slug0||case when s.kind='support' then '-support' else '' end,
  coalesce(jsonb_array_length(res->'added'),0),coalesce((res->>'updated')::int,0),msg,
@@ -234,11 +246,16 @@ begin
    end;
  end if;
  if cfg.request_id is not null then
-   select status_code,content into reply from net._http_response where id=cfg.request_id;
+   select status_code,content,timed_out,error_msg into reply from net._http_response where id=cfg.request_id;
    if not found and cfg.sent>now()-interval '4 minutes' then return; end if;
    begin
      if reply.status_code=200 and octet_length(reply.content)<8000000 then answer:=reply.content::jsonb;
-     else answer:=jsonb_build_object('error','수집기 HTTP '||coalesce(reply.status_code::text,'timeout')); end if;
+     else answer:=jsonb_build_object('error','수집기 HTTP '||coalesce(reply.status_code::text,case
+       when reply.timed_out or reply.error_msg ~* 'time(d ?out|out)' then 'timeout'
+       when reply.error_msg ~* 'resolv' then 'DNS'
+       when reply.error_msg ~* 'SSL|TLS' then 'TLS'
+       when reply.error_msg ~* 'connect' then 'connection'
+       else 'network' end)); end if;
      if cfg.revision is null then result0:=rl.catalog_radar(answer);
      else result0:=rl.catalog_finish(cfg.revision,cfg.snapshot,answer);end if;
    exception when others then

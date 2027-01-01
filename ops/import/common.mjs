@@ -32,7 +32,7 @@ export async function retry(fn, attempts = 2) {
     try {
       return await fn()
     } catch (err) {
-      if (i >= attempts) throw err
+      if (err?.pendingBatch || i >= attempts) throw err
       await new Promise((resolve) => setTimeout(resolve, i * 750))
     }
   }

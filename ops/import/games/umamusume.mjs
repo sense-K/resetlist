@@ -57,12 +57,20 @@ const stripTags = t => String(t ?? '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g
 const normEn = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-+|-+$)/g, '') || null
 
+// Kakao lists scenario staff together with trainees. Some earlier imports
+// stored these NPCs with no portrait. Never look them up as playable units.
+const staff = new Set([
+  '하야카와 타즈나', '아키카와 야요이', '오토나시 에츠코', '키류인 아오이',
+  '안심자와 사사미', '카시모토 리코', '사타케 메이', '츠루기 료카',
+])
+export const isUmaStaff = name => staff.has(String(name).trim())
+
 export async function fetchCharacters({ existing = [],detail } = {}) {
   const url = await findDataJs()
   const source = await fetch(url, { headers: H })
   if (!source.ok) throw Error('카카오 도감 HTTP ' + source.status)
   const js = await source.text()
-  const list = extractCharacters(js).filter(c => c?.name && c?.eng)
+  const list = extractCharacters(js).filter(c => c?.name && c?.eng && !isUmaStaff(c.name))
   console.log(`  카카오 ${list.length}명 (${url.split('/').pop()})`)
 
   // 이미지: 이미 이미지가 있는 캐릭터는 umapyoi 를 다시 부르지 않는다

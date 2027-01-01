@@ -1,3 +1,4 @@
+import { isUmaStaff } from './games/umamusume.mjs'
 import { scan } from './radar.mjs'
 import pg from 'pg'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -90,9 +91,13 @@ export async function prepare(db, g, options = {}) {
   // For image repair, request upstream images even for the existing Uma roster.
   const input = audit && g.slug === 'umamusume' ? existing.map((c) => ({ ...c, imageUrl: null })) : existing
   const { rows, source, discovered, evidence } = await (options.collect || collect)(g, input, g.sources, mode === 'preview')
+  // Keep the full DB snapshot for concurrency checks, including legacy NPCs.
+  const roster = source === 'umamusume' && g.kind === 'character'
+    ? existing.filter((c) => !isUmaStaff(c.nameKo))
+    : existing
   const { changes, held, missing, fingerprint, token } = await plan({
     game: g,
-    existing,
+    existing: roster,
     rows,
     source,
     audit,
@@ -117,7 +122,7 @@ export async function prepare(db, g, options = {}) {
     evidence,
     token: existing.length || changes.length ? token : null,
     total: rows.length,
-    existing: existing.length,
+    existing: roster.length,
     stale: !!stale,
     audited: audit ? new Date().toISOString() : g.result?.audited,
     held,
@@ -138,7 +143,7 @@ export async function prepare(db, g, options = {}) {
       ? '60일간 원본 목록 변화 없음'
       : held.some((c) => c.reason !== '출시 예정')
         ? '보류 항목 확인'
-        : missing.length >= Math.max(3, existing.length * 0.1)
+        : missing.length >= Math.max(3, roster.length * 0.1)
           ? '원본에서 기존 캐릭터 누락'
           : null
   return { result, notice, selected, existing, fingerprint, sources: discovered ? [source] : g.sources }

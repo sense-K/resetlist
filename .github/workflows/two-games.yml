@@ -1,4 +1,4 @@
-name: Diagnose missing Uma portraits and both timeouts
+name: Deploy checkpoint recovery and verify both live rosters
 on:
   push:
     branches: [ops/rl-two-games]
@@ -8,7 +8,7 @@ permissions:
 concurrency: rl-two-games
 jobs:
   release:
-    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Diagnose missing Uma portraits and both timeouts'
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Deploy checkpoint recovery and verify both live rosters'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -19,9 +19,13 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Prepare database client
-        run: npm ci --prefix ops/import --ignore-scripts --no-audit --no-fund
-      - name: Read diagnostics for two profiles
+      - name: Test queue, both adapters and Cloudflare runtime
+        run: |
+          set -euo pipefail
+          bash ops/import/release/build.sh
+      - name: Deploy protected collector and verify both profiles
         run: node ops/import/release/two-games.mjs
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

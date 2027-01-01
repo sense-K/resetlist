@@ -58,16 +58,26 @@ async function checkImage(url, range = true) {
 async function catalog({ game: g, existing, state = {} }) {
   let remaining = 12,
     deferred = false
+  // Yield between requests well before pg_net's 100s limit. Even a slow
+  // start must allow one new item, otherwise the queue could loop forever.
+  const deadline = Date.now() + 25000
+  const loads = []
+  const reserve = () => {
+    if (remaining <= 0 || (remaining < 12 && Date.now() >= deadline)) {
+      deferred = true
+      throw Object.assign(Error('pending'), { pendingBatch: true })
+    }
+    remaining--
+  }
   const details = (state.details ??= {})
   const checked = (state.checked ??= {})
   const detail = async (name, load) => {
     const k = 'k' + name
     if (Object.hasOwn(details, k)) return details[k]
-    if (remaining-- <= 0) {
-      deferred = true
-      throw Error('pending')
-    }
-    return (details[k] = await load())
+    reserve()
+    const job = load().then((value) => (details[k] = value))
+    loads.push(job)
+    return job
   }
   const read = async (url, audit = false) => {
     // Local files, operator-managed uploads and unknown hosts must not be replaced on a transient error.
@@ -76,10 +86,7 @@ async function catalog({ game: g, existing, state = {} }) {
       if (checked[url] === true || (audit && checked[url] === 'unknown')) return true
       throw Error('이미지 재확인')
     }
-    if (remaining-- <= 0) {
-      deferred = true
-      throw Error('pending')
-    }
+    reserve()
     try {
       return (checked[url] = await checkImage(url))
     } catch (e) {
@@ -120,6 +127,9 @@ async function catalog({ game: g, existing, state = {} }) {
   } catch (e) {
     if (!deferred) throw e
   }
+  // Promise.all may reject on the batch boundary while other Genshin
+  // details are still loading. Persist those successful calls too.
+  await Promise.allSettled(loads)
   return { pending: state }
 }
 async function radar(games) {
@@ -153,7 +163,7 @@ export default {
       return new Response(null, { status: 403 })
     try {
       const body = await request.json()
-      if (body.op === 'health') return json({ version: 'catalog-recovery-1' })
+      if (body.op === 'health') return json({ version: 'catalog-resume-2' })
       if (body.op === 'probe') {
         const rows = await fetchCharacters()
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
