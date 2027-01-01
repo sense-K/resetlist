@@ -40,12 +40,13 @@ function label(n, depth = 3) {
     .slice(0, 120)
 }
 const roster = /characters?|heroes|students|roster|operatives?|agents?|캐릭터|영웅|학생|도감/i
-function structured(data, add, depth = 0) {
+function structured(data, add, pageRoster, depth = 0) {
   if (!data || typeof data !== 'object' || depth > 9) return
   for (const [k, v] of Object.entries(data)) {
     if (
       /^(characters?|heroes|students|roster|agents?|itemListElement)(List)?$/i.test(k) &&
-      Array.isArray(v)
+      Array.isArray(v) &&
+      (pageRoster || !/^itemListElement/i.test(k))
     ) {
       for (const entry of v.slice(0, 1500)) {
         const c = entry?.item || entry
@@ -53,7 +54,7 @@ function structured(data, add, depth = 0) {
         const img = c.portrait || c.imageUrl || c.image || c.icon
         add(c.nameKo || c.names?.ko || c.name, img?.url || img, c.releasedAt)
       }
-    } else if (!Array.isArray(v)) structured(v, add, depth + 1)
+    } else if (!Array.isArray(v)) structured(v, add, pageRoster, depth + 1)
   }
 }
 // Read inert markup and JSON only. Exclude site navigation and unrelated image galleries.
@@ -68,7 +69,7 @@ export function parseRoster(html, url, game) {
     if (nodes.length > 45000) throw Error('도감 페이지가 너무 큽니다')
     if (['title', 'h1'].includes(n.tagName)) titles.push(label(n))
     if (attr(n, 'property') === 'og:title') titles.push(attr(n, 'content'))
-    if (!['footer', 'nav', 'aside', 'style', 'noscript'].includes(n.tagName)) nodes.push(...children(n))
+    if (!['footer', 'aside', 'style', 'noscript'].includes(n.tagName)) nodes.push(...children(n))
   }
   const title = normalize(titles.join(' '))
   const matched = [game.nameKo, game.nameEn].map(normalize).some((v) => v.length >= 2 && title.includes(v))
@@ -108,7 +109,7 @@ export function parseRoster(html, url, game) {
     }
     if (n.tagName === 'script' && /^(application\/(ld\+)?json)$/i.test(attr(n, 'type'))) {
       try {
-        structured(JSON.parse(children(n)[0].value), add)
+        structured(JSON.parse(children(n)[0].value), add, pageRoster)
       } catch {}
     }
     if (n.tagName !== 'img') continue
@@ -117,6 +118,7 @@ export function parseRoster(html, url, game) {
       link = '',
       caption = ''
     for (let el = n, i = 0; el && i < 5; el = el.parentNode, i++) {
+      if (el.tagName === 'nav') context += ' navigation-icon'
       context += ' ' + attr(el, 'class') + ' ' + attr(el, 'id')
       if (el.tagName === 'a') link = attr(el, 'href')
       name ||= attr(el, 'data-character-name') || attr(el, 'data-name')
@@ -129,7 +131,7 @@ export function parseRoster(html, url, game) {
       if (['article', 'li', 'tr'].includes(el.tagName)) break
     }
     if (
-      /npc|weapon|monster|equipment|banner|avatar-user|logo|element-icon|skill-icon|recommend|advert|kibo/i.test(
+      /navigation-icon|npc|weapon|monster|equipment|banner|avatar-user|logo|element-icon|skill-icon|recommend|advert|kibo/i.test(
         context + ' ' + link,
       )
     )
@@ -171,6 +173,18 @@ export async function findPages(game, read = readText) {
   const choices = []
   const names = [game.nameKo, game.nameEn].map(normalize).filter((v) => v.length > 1)
   let english = game.nameEn
+  function official(candidate, store = false) {
+    if (!candidate) return false
+    try {
+      const u = new URL(publicUrl(candidate))
+      if (!publisher(u.hostname)) return false
+      const url = store ? u.origin + u.pathname : u.origin + '/'
+      choices.push({ label: '공식 홈페이지', url, home: true })
+      return true
+    } catch {
+      return false
+    }
+  }
   try {
     const data = JSON.parse(
       await read('https://raw.githubusercontent.com/sysilion/subculture-timeline/HEAD/data/games.json'),
@@ -179,17 +193,34 @@ export async function findPages(game, read = readText) {
     if (g) {
       english = g.nameEn || english
       for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
-        if (!candidate) continue
-        try {
-          const u = new URL(publicUrl(candidate))
-          if (publisher(u.hostname)) {
-            choices.push({ label: '공식 홈페이지', url: u.origin + '/', home: true })
-            break
-          }
-        } catch {}
+        if (official(candidate)) break
       }
     }
   } catch {}
+  if (!choices.length) {
+    // Store metadata is a hint only. Recheck the name on both the store and the linked site.
+    try {
+      const id = game.slug?.match(/^steam-(\d+)$/)?.[1]
+      if (id) {
+        const data = JSON.parse(
+          await read('https://store.steampowered.com/api/appdetails?l=koreana&appids=' + id),
+        )
+        const app = data[id]?.data
+        if (names.includes(normalize(app?.name))) official(app.website, true)
+      } else if (game.nameKo) {
+        const apps = JSON.parse(
+          await read(
+            'https://itunes.apple.com/search?country=kr&entity=software&limit=5&term=' +
+              encodeURIComponent(game.nameKo),
+          ),
+        )
+        const app = apps.results.find(
+          (a) => a.genreIds?.includes('6014') && names.includes(normalize(a.trackName)),
+        )
+        if (app) official(app.sellerUrl, true)
+      }
+    } catch {}
+  }
   const slug = String(english || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -201,5 +232,5 @@ export async function findPages(game, read = readText) {
       { label: '공략', url: 'https://www.prydwen.gg/' + slug + '/characters/' },
     )
   }
-  return pool(choices, (item) => readPage(item, { ...game, nameEn: english }, read), 3)
+  return pool(choices, (item) => readPage(item, game, read), 3)
 }

@@ -195,29 +195,25 @@ export async function plan({
           broken = true
         }
       if (broken) {
-        if (
-          !c.imageUrl ||
-          hit?.imageUrl === c.imageUrl ||
-          (hit?.imageUrl?.includes('/storage/') && !hit.imageUrl.includes('/rl-characters/'))
-        ) {
-          hold(c, '이미지 확인 필요')
-          if (!hit) return
-        } else {
-          try {
-            publicUrl(c.imageUrl)
+        const alternatives = [...new Set([c.imageUrl, c.imageBackup])].filter(
+          (url) => url && url !== hit?.imageUrl,
+        )
+        const manualUpload = hit?.imageUrl?.includes('/storage/') && !hit.imageUrl.includes('/rl-characters/')
+        if (!manualUpload) {
+          for (const url of alternatives) {
             try {
-              bytes = await read(c.imageUrl)
-              fields.imageUrl = c.imageUrl
-            } catch (err) {
-              if (!c.imageBackup) throw err
-              publicUrl(c.imageBackup)
-              bytes = await read(c.imageBackup)
-              fields.imageUrl = c.imageBackup
+              publicUrl(url)
+              bytes = await read(url)
+              fields.imageUrl = url
+              break
+            } catch {
+              // Continue to a verified alternative if the primary image vanished.
             }
-          } catch {
-            hold(c, '이미지 재시도')
-            if (!hit) return
           }
+        }
+        if (!fields.imageUrl) {
+          hold(c, !manualUpload && alternatives.length ? '이미지 재시도' : '이미지 확인 필요')
+          if (!hit) return
         }
       }
     }

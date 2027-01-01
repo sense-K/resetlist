@@ -115,6 +115,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     processJob(db, await claim(db), {
       collect: async () => ({
         source: 'test',
+        evidence: [{ label: '공식 홈페이지', url: 'https://example.org/characters', status: '확인', count: 1 }],
         rows: [{ nameKo: '루미', imageUrl: 'https://example.org/a.png' }],
       }),
       read: async () => Buffer.from('mock'),
@@ -139,6 +140,8 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await page.locator('[data-action=pause]').waitFor()
     assert.equal(await run(), 'ok')
     await click('새로고침')
+    await page.getByText('출처별 탐색 결과').first().click()
+    assert.match(await page.locator('#catalog-details').innerText(), /공식 홈페이지 ↗ · 1건/)
     await page.locator('[data-action=apply]').click()
     await page.locator('[data-action=pause]').waitFor()
     assert.equal(await run(), 'ok')

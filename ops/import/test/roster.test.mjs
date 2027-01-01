@@ -1,0 +1,129 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { collect, feed } from '../catalog.mjs'
+import { plan } from '../plan.mjs'
+import { findPages, parseRoster } from '../roster-web.mjs'
+import { sourceFetch } from '../edge/net-edge.mjs'
+
+const game = { slug: 'test-star', nameKo: '별의 여행', nameEn: 'Test Star', kind: 'character' }
+const home = 'https://star.nexon.com/'
+const cards =
+  '<title>별의 여행 | 캐릭터</title>' +
+  ['가을', '겨울', '봄이']
+    .map(
+      (name, i) =>
+        '<article class="character"><img data-src="/art/' +
+        i +
+        '.webp"><div class="name">' +
+        name +
+        '</div></article>',
+    )
+    .join('')
+test('discover the official Korean roster via navigation, probe wikis and guide, pin exact URL', async () => {
+  const visits = []
+  async function readText(url) {
+    visits.push(url)
+    if (url.endsWith('games.json'))
+      return JSON.stringify({ games: [{ name: game.nameKo, iconUrl: home + 'logo' }] })
+    if (url === home)
+      return '<title>별의 여행</title><nav><a href="https://attacker.invalid/characters">영웅</a><a href="/cast">캐릭터</a></nav>'
+    if (url === home + 'cast') return cards
+    throw Error('HTTP 404')
+  }
+  const preview = await collect(game, [], [], true, { readText })
+  assert.equal(preview.source, home + 'cast')
+  assert.equal(preview.discovered, true)
+  assert.equal(preview.rows.length, 3)
+  assert.equal(preview.rows[1].imageUrl, home + 'art/1.webp')
+  assert.equal(preview.evidence.filter((x) => x.status === 'HTTP 404').length, 3)
+  assert.ok(!visits.some((u) => u.includes('attacker')))
+  visits.length = 0
+  assert.deepEqual((await collect(game, [], [preview.source], false, { readText })).rows, preview.rows)
+  assert.deepEqual(visits, [home + 'cast'])
+})
+test('the store can supply the official page when no calendar exists', async () => {
+  const pages = await findPages({ ...game, slug: 'steam-42' }, async (url) => {
+    if (url.includes('/api/appdetails'))
+      return JSON.stringify({ 42: { data: { name: game.nameKo, website: home + 'cast' } } })
+    if (url === home + 'cast') return cards
+    throw Error('HTTP 404')
+  })
+  assert.equal(pages[0].rows.length, 3)
+})
+test('wiki and guide markup, inactive scripts, bad hosts, duplicates, non-playable and unrelated assets', async () => {
+  const html = `<title>Test Star Characters</title>
+  <a href="/wiki/루미"><img alt="루미" data-src="https://static.wikia.nocookie.net/s/lumi.png"></a>
+  <img alt="로그인" src="/login.png">
+  <div class="character"><img alt="중복" src="/same"><img alt="중복2" src="/same"></div>
+  <div class="character npc"><img alt="악당" src="/npc.png"></div>
+  <div class="character"><img alt="외부" src="https://nexon.com.example.org/a"></div>
+  <script>throw Error()</script><script type="application/json">{"props":{"characters":[{"nameKo":"가람","portrait":"/a.png"},{"nameKo":"가짜","image":"/npc","playable":false}]}}</script>`
+  for (const origin of [
+    'https://test-star.fandom.com',
+    'https://teststar.wiki.gg',
+    'https://www.prydwen.gg',
+  ]) {
+    const url = origin + '/wiki/Characters'
+    const { rows } = parseRoster(html, url, game)
+    assert.deepEqual(
+      rows.map((r) => r.nameKo).sort(),
+      ['가람', '루미'],
+    )
+    assert.equal(parseRoster(html, url, { nameKo: '다른게임' }).rows.length, 0)
+  }
+  await assert.rejects(sourceFetch('https://nexon.com.example.org/characters'), /허용되지/)
+  await assert.rejects(sourceFetch('https://127.0.0.1/'), /공개 HTTPS/)
+  const url = 'https://raw.githubusercontent.com/owner/db/HEAD/data/characters.json'
+  assert.equal(
+    feed([{ name: '가람', portrait: '/img/a.png' }], url)[0].imageUrl,
+    'https://raw.githubusercontent.com/owner/db/HEAD/img/a.png',
+  )
+  assert.throws(() => feed([{ name: '가람', portrait: '/../img/a.png' }], url))
+})
+const azur = { slug: 'game-random', nameKo: '아주르 프로밀리아', kind: 'character' }
+const readSources = async (url) => {
+  if (url.includes('noire113-dev'))
+    return JSON.stringify([
+      { code: '101001', name: '유나', portrait: '/assets/characters/101001.webp' },
+      { code: '101002', name: '겨울' },
+    ])
+  if (url.includes('Gomdolski')) return JSON.stringify({ chars: { 101001: '유나', 101002: '여름' } })
+  if (url.includes('workingyuanyuan'))
+    return JSON.stringify([
+      { id: '101003', slug: 'next', release_date: '2029年xx月xx日' },
+      { id: '101001', slug: 'yuna' },
+    ])
+  throw Error('HTTP 503')
+}
+test('Promilia joins by code regardless of row order, withholds disagreements and missing Korean names', async () => {
+  const p = await collect(azur, [], [], true, { readText: readSources })
+  const r = await plan({ game: azur, existing: [], ...p, read: async () => Buffer.from('ok') })
+  assert.deepEqual(
+    r.changes.map((x) => x.name),
+    ['유나'],
+  )
+  assert.deepEqual(r.held.map((x) => x.reason).sort(), ['한국어 이름 미확인', '출처별 이름 불일치'].sort())
+  const fallback = await collect({ ...azur, slug: 'azur-promilia' }, [], [], true, {
+    readText: (url) => (url.includes('noire113-dev') ? Promise.reject(Error()) : readSources(url)),
+  })
+  assert.match(fallback.rows.find((x) => x.sourceId === '101001').imageUrl, /art\/characters\/yuna.webp$/)
+})
+test('audit switches a broken primary to verified wiki art, preserving healthy and manually uploaded images', async () => {
+  const p = await collect(azur, [], [], true, { readText: readSources })
+  const row = p.rows[0]
+  const read = async (u) => {
+    if (u === row.imageBackup) return Buffer.from('ok')
+    throw Error('missing')
+  }
+  const audit = async (imageUrl) =>
+    plan({
+      game: azur,
+      existing: [{ id: 'one', nameKo: '유나', metadata: { catalogId: row.sourceId }, imageUrl }],
+      ...p,
+      read,
+      audit: true,
+    })
+  assert.equal((await audit(row.imageUrl)).changes[0].fields.imageUrl, row.imageBackup)
+  assert.equal((await audit(row.imageBackup)).changes.length, 0)
+  assert.equal((await audit('https://test.invalid/storage/admin/manual.webp')).changes.length, 0)
+})

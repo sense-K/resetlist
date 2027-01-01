@@ -170,7 +170,7 @@ export function feed(data, url) {
     .map((c) => {
       const img = c.imageUrl || c.portrait || c.icon || c.image
       return {
-        sourceId: c.code ?? c.id,
+        sourceId: c.id ?? c.code,
         slug: c.slug,
         nameKo: c.nameKo || c.names?.ko || c.ko || c.name,
         nameEn: c.nameEn || c.names?.en || c.en,

@@ -46,15 +46,14 @@ export async function promilia(read = readText) {
       entries.set(page, entries.has(page) ? false : item)
     }
   }
+  const pagesByName = new Map([site, official].flatMap((p) => p.rows.map((r) => [normalize(r.nameKo), r])))
   const rows = []
   for (const [code, entries] of groups) {
     const c = entries.get(catalog),
       w = entries.get(encyclopedia),
       g = entries.get(guide)
     const nameKo = c?.name || g?.name
-    const pageMatch = [official, site]
-      .flatMap((p) => p.rows)
-      .find((r) => normalize(r.nameKo) === normalize(nameKo))
+    const pageMatch = pagesByName.get(normalize(nameKo))
     const date = w?.release_date?.match?.(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/)
     const releasedAt = date && [date[1], date[2].padStart(2, '0'), date[3].padStart(2, '0')].join('-')
     const dbImage = c?.portrait === '/assets/characters/' + code + '.webp' ? db + c.portrait.slice(1) : null

@@ -37,32 +37,6 @@ async function run(g, existing = []) {
   }
   throw Error('분할 처리 한도 초과')
 }
-const original = globalThis.fetch
-// Log only response status and public path patterns for the two optional HTML sources.
-const seen = new Set()
-globalThis.fetch = async (url, init) => {
-  const res = await original(url, init)
-  const host = new URL(url).hostname
-  if (['azurpromilia.nexon.com', 'promi.gg'].includes(host) && !seen.has(host)) {
-    seen.add(host)
-    const markup = await res.clone().text()
-    const links = [...markup.matchAll(/href=["'](\/[a-z0-9_/-]+)["']/gi)]
-      .map((m) => m[1])
-      .filter((p) => /char|hero|guide|game|intro|world|main/i.test(p))
-    info(
-      host +
-        ' HTTP ' +
-        res.status +
-        ' / ' +
-        markup.length +
-        ' chars / Korean sample ' +
-        markup.includes('난향자') +
-        ' / paths ' +
-        [...new Set(links)].slice(0, 4).join(','),
-    )
-  }
-  return res
-}
 const preview = await run(game)
 const { result } = preview
 info(result.evidence.map((p) => p.label + ' ' + p.status + ' ' + p.count + '건').join(' / '))
@@ -109,7 +83,6 @@ const sync = await run(
 )
 assert.equal(sync.changes.length, 0)
 info('Repeat daily sync changes ' + sync.changes.length + ' / DB writes 0')
-globalThis.fetch = original
 if (process.argv[2])
   writeFileSync(
     process.argv[2],
