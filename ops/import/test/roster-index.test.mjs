@@ -283,3 +283,23 @@ test('DB keeps approved mapping across pause, rejects unapproved sync, queues on
     recipe,
   )
 })
+
+test('only the reviewed Korean model name survives fallback when public search is throttled', async () => {
+  const readText = async (url) => {
+    if (url.endsWith('gfl2-remold/planner/HEAD/index.html'))
+      return (
+        'portraits/\${d.name}.png\nconst DOLLS = [\n' +
+        ['그로자', '웰로드', 'OTs-14', 'TODO']
+          .map((n, i) => '{id:' + i + ", name:'" + n + "', cat:'support'}")
+          .join(',\n') +
+        '\n];'
+      )
+    throw Error('HTTP 403')
+  }
+  const gf = { ...game, nameKo: '소녀전선2: 망명', nameEn: 'Girls’ Frontline 2: Exilium' }
+  const p = await prepare({ query: async () => ({ rows: [] }) }, gf, {
+    collect: (...args) => collect(...args, { readText }),
+    read: async () => Buffer.from('ok'),
+  })
+  assert.deepEqual(p.result.candidates.map((x) => x.name).sort(), ['OTs-14', '그로자', '웰로드'].sort())
+})

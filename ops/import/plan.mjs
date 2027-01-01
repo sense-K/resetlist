@@ -158,7 +158,12 @@ export async function plan({
       continue
     }
     if (hit) matched.add(hit.id)
-    if (!hit && !/[가-힣]/.test(c.nameKo) && !['arknights', 'nikke', 'limbus'].includes(game.slug)) {
+    if (
+      !hit &&
+      !(c.localizedModel && c.nameKo === 'OTs-14') &&
+      !/[가-힣]/.test(c.nameKo) &&
+      !['arknights', 'nikke', 'limbus'].includes(game.slug)
+    ) {
       hold(c, '한국어 이름 확인')
       continue
     }

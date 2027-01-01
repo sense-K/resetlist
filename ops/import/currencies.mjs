@@ -1,4 +1,5 @@
 import { inventoryReader, inventoryIdentity, sharedRewards } from './inventory-sources.mjs'
+import { isStellaSora } from './stella-sora.mjs'
 import { isPromilia } from './promilia.mjs'
 import { isSilverPalace } from './silver-palace.mjs'
 import { download, pool, publicUrl } from './net.mjs'
@@ -170,6 +171,22 @@ export async function findCurrencies(game, checkImage, fetchText = readSource) {
       ratePerUnit,
       kind: ratePerUnit === 1 ? 'ticket' : kind,
     })
+  }
+  if (isStellaSora(game)) {
+    // Check the permanent recruitment pools, not expired limited-event coupons.
+    const base = raw + 'Hiro420/StellaSoraData/HEAD/KR/'
+    const source = base + 'language/ko_KR/Item.json'
+    try {
+      const [labels, types] = await Promise.all(
+        [source, base + 'bin/GachaType.json'].map(async (url) => JSON.parse(await read(url))),
+      )
+      const coins = new Set([1, 2, 3, 4].flatMap((id) => types[id]?.CoinItem || []))
+      for (const id of [2, 4, 502, 503, 602, 603]) {
+        if (!coins.has(id)) continue
+        const url = raw + 'AutumnVN/ssassets/HEAD/export/assets/assetbundles/icon/item/item_' + id + '.webp'
+        add(labels['Item.' + id + '.1'], url, source, null, id === 2 ? 'currency' : 'ticket')
+      }
+    } catch {}
   }
   if (isPromilia(game)) {
     try {

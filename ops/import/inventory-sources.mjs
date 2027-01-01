@@ -12,6 +12,7 @@ const titleKey = (s) =>
         .replace(/[^\p{L}\p{N}]/gu, '')
     : ''
 const shortNames = [
+  ['소녀전선2', 'Girls’ Frontline 2: Exilium', '소녀전선2: 망명', 'GFL2'],
   ['브라운더스트2', 'BrownDust2'],
   ['로스트 소드', 'Lost Sword'],
   ['카오스 제로 나이트메어', 'Chaos Zero Nightmare'],
@@ -147,6 +148,41 @@ export async function serverGuides({ names }, read, add) {
         if (key === '亚服') add('아시아', url, 'guide')
         if (key === '国际服') add('글로벌', url, 'guide')
       }
+    }
+  }
+  if (names.has('소녀전선2')) {
+    const url = raw + 'Annonimus1222/Vertebrae-GFL2-Pull-Tracker/HEAD/README.md'
+    const text = await read(url)
+    if (!/Frontline 2: Exilium/i.test(text)) return
+    const table = text.split('Supported Servers')[1]?.split(/\n---/)[0] || ''
+    const labels = new Map([
+      ['Haoplay Korea', '한국'],
+      ['Haoplay Japan', '일본'],
+      ['Haoplay Asia', '아시아'],
+      ['Haoplay International', '글로벌 (Haoplay)'],
+      ['Darkwinter', '미국·유럽 (Darkwinter)'],
+      ['CN Server', '중국'],
+    ])
+    for (const line of table.split('\n')) {
+      const [, server, , status] = line.split('|')
+      const label = labels.get(server?.trim())
+      if (label && status?.trim() === '✅ Fully Supported') add(label, url, 'guide')
+    }
+  }
+  if (names.has('스텔라소라') || names.has('stellasora')) {
+    const url = raw + 'MedeiaBeliar/StellaSoraDownloader/HEAD/README.md'
+    const text = await read(url)
+    const list = text.match(/multiple StellaSora servers \(([A-Z, ]+)\)/)?.[1]
+    const labels = new Map([
+      ['KR', '한국'],
+      ['JP', '일본'],
+      ['CN', '중국'],
+      ['EN', '글로벌'],
+      ['TW', '대만·홍콩·마카오'],
+    ])
+    for (const code of list?.split(/,\s*/) || []) {
+      const label = labels.get(code)
+      if (label) add(label, url, 'guide')
     }
   }
   if (names.has('트릭컬리바이브')) {

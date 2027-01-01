@@ -126,3 +126,36 @@ test('distinguishes access failures, mismatched titles and an empty matched sour
   const r = await findServers(star, fakeRead({ '/wiki/Servers': '<title>Star Land</title>' }))
   assert.deepEqual(r.candidates, [])
 })
+
+test('Korean game aliases resolve to documented servers and the matching recruitment currencies', async () => {
+  const gf = { slug: 'game-new', nameKo: '소녀전선 2' }
+  const st = { slug: 'game-st', nameKo: '스텔라소라' }
+  const read = fakeRead({
+    '/Vertebrae-GFL2-Pull-Tracker/HEAD/README.md':
+      "Girl's Frontline 2: Exilium\n## Supported Servers\n| Haoplay Korea | Korea | ✅ Fully Supported |\n| CN Server | China | not supported |",
+    '/StellaSoraDownloader/HEAD/README.md': 'multiple StellaSora servers (KR, EN, JP, XX)',
+    '/lib/games.ts': sourceList([
+      { id: 'gfl2', name: { ko: '소녀전선2: 망명', en: 'Girls’ Frontline 2: Exilium' } },
+    ]),
+    '/content/reward-catalog.json': [
+      { gameId: 'gfl2', category: 'gacha-ticket', name: { ko: '액세스 권한' } },
+    ],
+    '/ko_KR/Item.json': { 'Item.502.1': '하늘 티켓', 'Item.514.1': '기원 한정 티켓' },
+    '/GachaType.json': { 1: { CoinItem: [502, 514] } },
+  })
+  assert.deepEqual(
+    (await findServers(gf, read)).candidates.map((x) => x.nameKo),
+    ['한국'],
+  )
+  assert.deepEqual(
+    (await findServers(st, read)).candidates.map((x) => x.nameKo),
+    ['한국', '글로벌', '일본'],
+  )
+  assert.deepEqual(
+    (await findCurrencies(gf, async () => false, read)).candidates.map((x) => x.nameKo),
+    ['액세스 권한'],
+  )
+  const items = (await findCurrencies(st, async () => true, read)).candidates
+  assert.equal(items.length, 1)
+  assert.match(items[0].imageUrl, /item_502.webp$/)
+})

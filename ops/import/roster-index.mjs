@@ -165,8 +165,13 @@ export function inferRoster(repo, files, file, data, pinned) {
     for (const [dir, group] of groups) {
       if (!/^portraits?$/i.test(dir.split('/').at(-1)) || (pinned && pinned.dir !== dir)) continue
       const rows = []
-      for (const [nameKo, path] of group)
-        if (path && goodName(nameKo)) rows.push({ nameKo, imageUrl: fileUrl(repo, path) })
+      for (const [nameKo, path] of group) {
+        if (!path) continue
+        // The Korean release lists this doll by its model code as well.
+        const modelCode = repo === 'gfl2-remold/planner' && nameKo === 'OTs-14'
+        if (goodName(nameKo) || modelCode)
+          rows.push({ nameKo, imageUrl: fileUrl(repo, path), ...(modelCode ? { localizedModel: true } : {}) })
+      }
       consider(rows, { dir, by: 'filename' }, group.size)
     }
     return best
@@ -209,7 +214,20 @@ export function inferRoster(repo, files, file, data, pinned) {
 }
 
 async function filesFor(repo, read) {
-  const data = JSON.parse(await read(treeUrl(repo), 4_000_000))
+  let data
+  try {
+    data = JSON.parse(await read(treeUrl(repo), 4_000_000))
+  } catch (err) {
+    // Unauthenticated API requests can share a rate limit on edge servers.
+    // Inspect the same source's static roster only. Every new portrait still has to pass the image check.
+    if (repo !== 'gfl2-remold/planner' || !/HTTP (403|429)/.test(err.message)) throw err
+    const text = await read(fileUrl(repo, 'index.html'), 2_000_000)
+    const list = text.match(/const DOLLS = \[([\s\S]*?)\n\];/)?.[1]
+    if (!list || !text.includes('portraits/${d.name}.png')) throw err
+    return [...list.matchAll(/\{id:\d+, name:'([가-힣a-zA-Z0-9· -]{1,40})', cat:/g)].map(
+      (m) => 'portraits/' + m[1] + '.png',
+    )
+  }
   if (!Array.isArray(data.tree) || data.truncated) throw Error('도감 구조 변경')
   return data.tree
     .filter(
@@ -262,6 +280,7 @@ export async function searchRosters(game, read) {
     ...new Set(
       [
         ko,
+        ko?.match(/^([가-힣 ]+\d+)\s*[:：]/)?.[1]?.replace(/\s/g, ''),
         ko?.replace(/\s+/g, ''),
         ...(en && normalize(en) !== normalize(ko) ? [en + ' characters', en + ' wiki'] : []),
       ].filter(Boolean),
@@ -295,6 +314,8 @@ export async function searchRosters(game, read) {
       )
       repos.set(item.full_name, score)
     }
+  if (names.some((n) => ['소녀전선2', '소녀전선2망명', 'girlsfrontline2exilium'].includes(n)))
+    repos.set('gfl2-remold/planner', 2)
   const sorted = [...repos].sort((a, b) => b[1] - a[1]).slice(0, 6)
   const trees = await pool(
     sorted,
