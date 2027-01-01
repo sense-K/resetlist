@@ -76,7 +76,7 @@ function mgrRenderSettingsPanel(authUser, me) {
           <input type="text" id="mgr-username-input" value="${mgrEscapeHtml(username)}" placeholder="my-shop" maxlength="20"
             oninput="this.value = this.value.toLowerCase()">
         </div>
-        <div class="shop-form-hint">닉네임을 바꿔도 주소는 유지돼요. 한글·영문 소문자·숫자·하이픈을 20자까지 쓸 수 있어요. 주소를 변경하면 이전 링크로는 내 상점에 들어올 수 없어요.</div>
+        <div class="shop-form-hint">닉네임을 바꿔도 주소는 유지돼요. 한글·영문 소문자·숫자·하이픈을 20자까지 쓸 수 있어요. 직접 주소를 바꾼 뒤에는 새 링크를 공유해 주세요. 닉네임 주소로 이전된 예전 자동 발급 링크는 계속 연결돼요.</div>
       </div>
 
       <div class="shop-form-group">
