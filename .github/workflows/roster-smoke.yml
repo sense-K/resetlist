@@ -1,0 +1,39 @@
+name: Public roster read-only verification
+on:
+  push:
+    branches: [codex/roster-discovery-smoke]
+    paths: ['.github/workflows/roster-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  public-read:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Public site responses
+        run: |
+          node --input-type=module <<'NODE'
+          const checks = [['/', ['google-adsense-account','/guide/','/trade/price/']],['/guide/', ['data-original-guide']],['/ads.txt',['google.com, pub-2411291444354261, DIRECT, f08c47fec0942fa0']],['/js/config.js',['function adsAllowed()', 'data-analysis-ready']],['/trade/price/', ['시세']]]
+          const summary=await Promise.all(checks.map(async ([path,keys])=>{
+            try {
+              const r=await fetch('https://resetlist.kr'+path,{signal:AbortSignal.timeout(15000)})
+              const text=await r.text()
+              return path+' '+r.status+' '+(keys.every(k=>text.includes(k))?'OK':'CHECK')
+            } catch {return path+' FAILED'}
+          }))
+          console.log('::notice::'+summary.join(' | '))
+          NODE
+      - name: Verify public sources and simulated sync
+        working-directory: ops/import
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix release --ignore-scripts --no-audit --no-fund
+          node release/build.mjs
+          node release/live-promilia.mjs
