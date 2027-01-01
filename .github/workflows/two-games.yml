@@ -1,4 +1,4 @@
-name: Continue split Genshin and Uma character sync
+name: Diagnose missing Uma portraits and both timeouts
 on:
   push:
     branches: [ops/rl-two-games]
@@ -8,7 +8,7 @@ permissions:
 concurrency: rl-two-games
 jobs:
   release:
-    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Continue split Genshin and Uma character sync'
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Diagnose missing Uma portraits and both timeouts'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -21,7 +21,7 @@ jobs:
           package-manager-cache: false
       - name: Prepare database client
         run: npm ci --prefix ops/import --ignore-scripts --no-audit --no-fund
-      - name: Run the two approved production profiles
+      - name: Read diagnostics for two profiles
         run: node ops/import/release/two-games.mjs
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
