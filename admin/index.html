@@ -383,12 +383,19 @@
           <button class="btn-sm btn-gray" onclick="this.closest('dialog').close()">취소</button>
         </div>
       </dialog>
-      <div class="admin-card" id="catalog-panel">
-        <div class="admin-card-title catalog-heading">캐릭터 관리 및 거래소 공개
-          <button class="btn-sm" onclick="loadGames()">새로고침</button>
+      <div class="admin-card" id="catalog-panel" data-view="inbox">
+        <div class="admin-card-title catalog-heading">
+          <h2 id="catalog-title" tabindex="-1">확인할 일</h2>
+          <button type="button" id="catalog-back" hidden>‹ 확인할 일</button>
+          <button type="button" id="catalog-all">전체 게임 ›</button>
+          <button class="btn-sm" id="catalog-refresh" hidden onclick="loadGames()">새로고침</button>
         </div>
-        <div id="catalog-filters" role="group" aria-label="수집 상태 필터"></div>
-        <div class="catalog-layout">
+        <div id="catalog-inbox">
+          <div id="catalog-decisions" aria-live="polite">게임을 확인하고 있어요.</div>
+          <button type="button" id="catalog-issues" hidden></button>
+        </div>
+        <div id="catalog-filters" hidden role="group" aria-label="수집 상태 필터"></div>
+        <div class="catalog-layout" hidden>
           <div>
             <div class="catalog-search">
               <input type="search" id="catalog-search" placeholder="게임 검색" aria-label="게임 검색">
@@ -409,7 +416,7 @@
             </details>
           </div>
         </div>
-        <p id="catalog-connection" role="status">수집기 연결 확인 중…</p>
+        <p id="catalog-connection" hidden role="status">수집기 연결 확인 중…</p>
       </div>
       <div class="admin-card">
         <div class="admin-card-title">게임 목록 · 공개 관리</div>
@@ -688,7 +695,7 @@
       </div>
 
       <div class="admin-card">
-        <div class="admin-card-title">새 캐릭터 추가　<button class="btn-sm btn-gray" onclick="showSection('games');document.querySelector('#catalog-panel').scrollIntoView()">게임 관리로 돌아가기</button></div>
+        <div class="admin-card-title">새 캐릭터 추가　<button class="btn-sm btn-gray" onclick="showSection('games', selectedCharGameId ? selectedCharGameId+'/character' : undefined);document.querySelector('#catalog-panel').scrollIntoView()">게임 관리로 돌아가기</button></div>
         <div class="inline-form" style="margin-bottom:8px;">
           <select id="char-game-select" style="width:160px;" onchange="loadCharsForGame()">
             <option value="">게임 선택</option>
@@ -873,7 +880,7 @@
     document.querySelectorAll('.admin-nav-item').forEach(b => b.classList.remove('active'))
     document.getElementById('section-' + name).classList.add('active')
     document.querySelector(`.admin-nav-item[onclick="showSection('${name}')"]`)?.classList.add('active')
-    if (name === 'games') return loadGames(focus || (selectedCharGameId ? selectedCharGameId+'/character' : undefined))
+    if (name === 'games') { if (!focus) catalog.home(); return loadGames(focus) }
     if (name === 'radar') radar.load()
     if (name === 'servers') { loadGamesForSelects(); loadServers() }
     if (name === 'characters') { catalog.selectReady=loadGamesForSelects(); loadAutoSyncStatus() }

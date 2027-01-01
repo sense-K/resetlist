@@ -107,6 +107,115 @@ const catalog = (() => {
     visibility.value = ''
   }
   let failed = false
+  function gameIcon(slot, game) {
+    const fallback = () => {
+      slot.textContent = game.emoji || '✦'
+    }
+    if (/^https:\/\//.test(game.imageUrl)) {
+      const img = new Image()
+      img.alt = ''
+      img.loading = 'lazy'
+      img.referrerPolicy = 'no-referrer'
+      img.onerror = fallback
+      img.src = game.imageUrl
+      slot.append(img)
+    } else fallback()
+  }
+  const panel = el('catalog-panel')
+  const decisions = el('catalog-decisions')
+  const issues = el('catalog-issues')
+  const needsReview = (p) =>
+    (p?.result.held || []).filter((h) => h.reason !== '출시 예정' && !/이미지/.test(h.reason))
+  function view(name) {
+    panel.dataset.view = name
+    el('catalog-title').hidden = name !== 'inbox'
+    el('catalog-back').hidden = name === 'inbox'
+    el('catalog-all').hidden = name === 'all'
+    el('catalog-refresh').hidden = name === 'inbox' && !failed
+    el('catalog-inbox').hidden = name !== 'inbox'
+    el('catalog-filters').hidden = name !== 'all'
+    panel.querySelector('.catalog-layout').hidden = name === 'inbox'
+    panel.querySelector('.catalog-layout > div').hidden = name !== 'all'
+    el('catalog-connection').hidden = name !== 'all'
+  }
+  function home() {
+    view('inbox')
+    reset()
+    listGames()
+  }
+  el('catalog-back').onclick = () => {
+    home()
+    el('catalog-title').focus()
+  }
+  function browse(kind) {
+    view('all')
+    reset()
+    filter = kind
+    listGames()
+    el('catalog-filters').querySelector('[aria-pressed=true]').focus()
+  }
+  el('catalog-all').onclick = () => browse('all')
+  issues.onclick = () => browse('error')
+  function reviewLabel(items) {
+    const first = items[0]
+    if (items.length > 1) return '캐릭터 ' + items.length + '건의 이름과 등록 여부 확인'
+    const label = /중복|충돌|일치/.test(first.reason)
+      ? '중복 여부 확인'
+      : /한국어|이름|표기/.test(first.reason)
+        ? '한국어 이름 확인'
+        : '캐릭터 정보 확인'
+    return first.name + ' · ' + label
+  }
+  function decision({ game, p, kind, id }) {
+    if (busyNow(p)) return
+    if (kind === 'approve') {
+      const candidates = p.result.candidates || []
+      if (candidates.length === 1) {
+        const [item] = candidates
+        return item.name + (item.update ? ' · 정보 변경 검토' : ' · 신규 등록 검토')
+      }
+      return candidates.length ? '등록 후보 ' + candidates.length + '건 검토' : '자동 수집 승인 여부 결정'
+    }
+    if (!game.isActive && id.endsWith('/character')) return '비공개 거래소 설정 이어가기'
+    const items = needsReview(p)
+    if (items.length) return reviewLabel(items)
+  }
+  function renderInbox(entries) {
+    const jobs = entries.map((entry) => ({ ...entry, label: decision(entry) })).filter((job) => job.label)
+    const count = entries.filter((e) => e.kind === 'error').length
+    issues.hidden = failed || !count
+    issues.textContent = '수집 오류 ' + count + '건 보기 ›'
+    const title = el('catalog-title')
+    title.textContent = '확인할 일'
+    if (failed || !jobs.length) {
+      decisions.textContent = failed
+        ? '목록을 불러오지 못했어요. 새로고침해 주세요.'
+        : '지금은 승인하거나 확인할 일이 없어요.'
+      return
+    }
+    const badge = document.createElement('span')
+    badge.textContent = jobs.length
+    title.append(' ', badge)
+    const current = decisions.querySelector('button:focus')?.dataset.key
+    const rows = jobs.map(({ id, name, game, label }) => {
+      const b = document.createElement('button')
+      b.dataset.key = id
+      b.innerHTML =
+        '<span class="catalog-icon" aria-hidden="true"></span><span><strong>' +
+        esc(name) +
+        '</strong><small>' +
+        esc(label) +
+        '</small></span><span aria-hidden="true">확인하기</span>'
+      gameIcon(b.firstChild, game)
+      b.onclick = () => {
+        listGames(id)
+        el('catalog-back').focus()
+      }
+      return b
+    })
+    decisions.replaceChildren(...rows)
+    if (current) rows.find((b) => b.dataset.key === current)?.focus({ preventScroll: true })
+  }
   function listGames(focus = '', keep = false) {
     const byId = new Map(profiles.map((p) => [key(p), p]))
     const order = Object.keys(filters)
@@ -126,8 +235,22 @@ const catalog = (() => {
       )
       .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
     if (focus && entries.some((x) => x.id === focus)) {
+      view('one')
       choice = focus
       reset()
+    }
+    if (
+      failed ||
+      panel.dataset.view === 'inbox' ||
+      (panel.dataset.view === 'one' && !entries.some((e) => e.id === choice))
+    ) {
+      view('inbox')
+      choice = ''
+      tasks.replaceChildren()
+      el('catalog-details').replaceChildren()
+      el('catalog-config').open = false
+      renderInbox(entries)
+      return
     }
     const query = normalize(search.value)
     const matches = entries.filter(
@@ -154,19 +277,7 @@ const catalog = (() => {
       b.setAttribute('aria-pressed', choice === id)
       b.innerHTML =
         '<span class="catalog-icon" aria-hidden="true"></span><span>' + esc(name) + '</span>' + flag(p)
-      const slot = b.firstChild
-      const fallback = () => {
-        slot.textContent = game.emoji || '✦'
-      }
-      if (/^https:\/\//.test(game.imageUrl)) {
-        const img = new Image()
-        img.alt = ''
-        img.loading = 'lazy'
-        img.referrerPolicy = 'no-referrer'
-        img.onerror = fallback
-        img.src = game.imageUrl
-        slot.append(img)
-      } else fallback()
+      gameIcon(b.firstChild, game)
       b.onclick = () => {
         if (choice === id) return
         choice = id
@@ -249,7 +360,6 @@ const catalog = (() => {
       n = r.candidates?.length || 0
     const guide = (title, help, actions = '') =>
       '<strong>' + title + '</strong><p>' + help + '</p><div class="catalog-row">' + actions + '</div>'
-    const retry = p?.enabled ? button('sync', '다시 동기화', true) : button('preview', '다시 찾기', true)
     if (busyNow(p))
       return guide(
         stalled(p)
@@ -275,22 +385,30 @@ const catalog = (() => {
           (!game.isActive ? ' 거래소는 따로 공개해야 해요.' : ''),
         button('apply', n ? '후보 ' + n + '건 승인 및 등록' : '자동 갱신 승인', true),
       )
+    if (kind === 'error' && p.enabled)
+      return guide(
+        stalled(p) ? '수집이 지연되고 있어요' : '수집이 완료되지 않았어요',
+        p.due && Date.parse(p.due) > Date.now()
+          ? '기존 목록은 유지돼요. 다음 자동 수집은 ' + stamp(p.due) + ' 예정이에요.'
+          : '기존 목록은 유지돼요. 반복해서 실패하면 수집기를 점검해야 해요.',
+      )
     if (kind === 'error')
       return guide(
-        stalled(p)
-          ? '수집 예정 시각이 지났어요'
-          : p.enabled
-            ? '자동 수집에 실패했어요'
-            : '캐릭터를 찾지 못했어요',
-        p.enabled
-          ? '기존 목록은 유지돼요. ' +
-              (p.due && Date.parse(p.due) > Date.now()
-                ? '다음 자동 수집은 ' + stamp(p.due) + ' 예정이에요. '
-                : '수집기 연결 상태를 확인하세요. ') +
-              '지금 다시 시도할 수 있어요.'
-          : '다시 찾기를 눌러 보세요. 계속 실패하면 수집 주소를 지정하거나 캐릭터를 직접 등록하세요.',
-        retry,
+        '캐릭터를 찾지 못했어요',
+        '직접 등록하거나 도감 주소를 지정할 수 있어요. 같은 오류가 반복되면 수집기 점검이 필요해요.',
       )
+    if (panel.dataset.view === 'one' && needsReview(p).length) {
+      const items = needsReview(p)
+      const names = items.map((h) => esc(h.name)).join(', ')
+      const guidance = items.every((h) => /이름|한국어|표기|중복|일치|충돌/.test(h.reason))
+        ? '등록 목록에서 같은 캐릭터가 있는지 확인하세요. 없을 때만 공식 한국어 이름으로 추가하세요.'
+        : '공식 도감과 등록 목록을 비교해 주세요. 정보가 확실하지 않으면 보류해 두세요.'
+      return guide(
+        esc(reviewLabel(items)),
+        (items.length > 1 ? names + '<br>' : '') + guidance,
+        button('manual', '등록 목록 확인', true),
+      )
+    }
     if (r.held?.length) {
       const pending = r.held.filter((h) => h.reason !== '출시 예정')
       const image = pending.some((h) => /이미지/.test(h.reason))
@@ -320,7 +438,11 @@ const catalog = (() => {
         button('source', '수집 주소 확인', true),
       )
     if (r.mode === 'preview')
-      return guide('등록할 후보가 없어요', '출처를 확인하고 다시 찾거나 직접 등록하세요.', retry)
+      return guide(
+        '등록할 후보가 없어요',
+        '출처를 확인하고 다시 찾거나 직접 등록하세요.',
+        button('preview', '다시 찾기', true),
+      )
     if (p?.enabled)
       return guide(
         '지금은 할 일이 없어요',
@@ -423,6 +545,8 @@ const catalog = (() => {
       ...(!busy && p?.enabled ? [['pause', '자동화 중지']] : []),
     ])
     const details = el('catalog-details')
+    const simple = panel.dataset.view === 'one'
+    const deciding = simple && kind === 'hold' && needsReview(p).length
     const opened = changed ? [] : Array.from(details.querySelectorAll('details[open]'), (d) => d.id)
     const heldItems = Array.from(
       reasons,
@@ -445,12 +569,12 @@ const catalog = (() => {
       ${!busy && !game.isActive && !review ? '<div class="catalog-next" id="catalog-next">등록한 캐릭터 확인 중…</div>' : ''}
       <div class="catalog-next" data-kind="${kind}" id="catalog-guide">${guide}</div>
       ${r.error && !busy ? '<details class="catalog-warn" id="catalog-error"><summary>실패 원인 보기</summary>' + esc(r.error) + '</details>' : ''}
-      ${held.length ? (guide.includes('data-action="held"') ? '<div id="catalog-held" hidden>' + list + '</div>' : '<details id="catalog-held"><summary>보류 사유 및 해결 방법 · ' + held.length + '건</summary>' + list + '</details>') : ''}
+      ${held.length && !deciding ? (guide.includes('data-action="held"') ? '<div id="catalog-held" hidden>' + list + '</div>' : '<details id="catalog-held"><summary>보류 사유 및 해결 방법 · ' + held.length + '건</summary>' + list + '</details>') : ''}
       ${review && !evidence && r.source ? '<p>출처 ' + esc(origins.get(r.source) || r.source) + '</p>' : ''}
       ${review && rows ? '<details open id="catalog-candidates"><summary>등록 후보 ' + candidates.length + '건</summary><ul>' + rows + '</ul></details>' : ''}
       ${review && evidence ? '<details id="catalog-evidence"><summary>출처별 탐색 결과</summary><ul>' + evidence + '</ul></details>' : ''}
       ${
-        r.total
+        r.total && !simple
           ? `<details id="catalog-history"><summary>수집 결과${review ? '' : ' · 신규 ' + (r.added?.length || 0) + '건 · 갱신 ' + (r.updated || 0) + '건'}</summary>
         <p>원본 ${esc(r.total)}건 · 검사 전 등록 ${esc(r.existing)}건 · 보류 ${held.length}건</p>
         <p>출처 ${esc(origins.get(r.source) || r.source)} ${r.source === 'trickcal' ? ' · <a href="https://mediate1082.github.io/trickcal-guide/">원문 보기 ↗</a>' : ''}</p>
@@ -460,12 +584,12 @@ const catalog = (() => {
         </details>`
           : ''
       }
-      <div class="catalog-row catalog-tools">
+      <div class="catalog-row catalog-tools" ${deciding || (simple && review) ? 'hidden' : ''}>
         ${!busy && !game.isActive && !review && !choice.endsWith('/support') ? button('paste', '이름 붙여넣기') : ''}
-        ${button('manual', '캐릭터 직접 등록')}
+        ${!deciding ? button('manual', '캐릭터 직접 등록') : ''}
         ${!game.isActive ? button('radar', '신작 대시보드로') : ''}
       </div>
-      ${tools ? '<details id="catalog-tools"><summary>수집 도구</summary><div class="catalog-row">' + tools + '</div></details>' : ''}`
+      ${tools && !deciding && !(simple && review) ? '<details id="catalog-tools"><summary>수집 도구</summary><div class="catalog-row">' + tools + '</div></details>' : ''}`
     for (const id of opened) if (el(id)) el(id).open = true
     const heldButton = details.querySelector('[data-action="held"]')
     if (heldButton) {
@@ -473,6 +597,7 @@ const catalog = (() => {
       revealReasons(heldButton, showReasons)
     }
     el('catalog-source-preview').disabled = busy
+    el('catalog-config').hidden = !!deciding || (simple && review)
     const box = el('catalog-next')
     if (box) updateNext(game, box)
   }
@@ -798,5 +923,5 @@ const catalog = (() => {
     const p = profiles.find((p) => p.game_id === id && p.kind === 'character')
     return p ? status(p) : '캐릭터 설정'
   }
-  return { open, create, pick, refresh, existing, showGame, editSuggestion, progress }
+  return { home, open, create, pick, refresh, existing, showGame, editSuggestion, progress }
 })()

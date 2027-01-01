@@ -73,3 +73,30 @@
 @container (max-width:290px) {
   #catalog-filters {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Show one decision at a time. The full catalog keeps the search and maintenance tools. */
+#catalog-title {font-size:18px;letter-spacing:-.5px;line-height:1.5;margin:0;color:#17264c}
+#catalog-title span {display:inline-block;font-size:13px;color:#2545cb;background:#eaf0ff;border-radius:8px;padding:1px 7px;vertical-align:2px;margin-left:3px}
+#catalog-panel :is(#catalog-all,#catalog-back,#catalog-issues) {background:none;border:0;padding:6px 0;color:#415783;font-size:13px;font-weight:600}
+#catalog-panel :is(#catalog-all,#catalog-back,#catalog-issues):hover {color:#2d4ce3;text-decoration:underline}
+#catalog-inbox {color:#52648b;font-size:14px}
+#catalog-decisions {display:grid;line-height:1.55;gap:10px}
+#catalog-decisions button {background:#f7f9ff;border:1px solid #e4ebfc;border-radius:14px;padding:16px;display:flex;align-items:center;text-align:left;gap:13px;color:#1b2d55}
+#catalog-decisions button:hover {background:#f1f5ff;border-color:#b7caff}
+#catalog-decisions small {display:block;font-size:14px;margin-top:4px;color:#465c86}
+#catalog-decisions strong {font-size:16px;line-height:1.5}
+#catalog-decisions .catalog-icon {height:42px;width:42px;font-size:21px;color:#3452eb}
+#catalog-decisions button>span:last-child {margin-left:auto;white-space:nowrap;border-radius:10px;padding:10px 17px;font-weight:700;background:#3454ed;color:white;font-size:13px}
+#catalog-panel #catalog-issues {margin-top:12px;padding:5px 0 0;color:#6b5471;font-size:12px}
+#catalog-panel[data-view=one] .catalog-layout {display:block;padding:0}
+#catalog-panel[data-view=one] .catalog-work {border:none;padding:0}
+#catalog-panel[data-view=one] .catalog-meta,#catalog-panel[data-view=one] .catalog-flag {display:none}
+#catalog-panel[data-view=one] .catalog-next:last-child {margin-bottom:0}
+@container (max-width:520px) {
+  #catalog-decisions button {gap:10px;padding:12px 10px}
+  #catalog-decisions .catalog-icon {width:32px;height:32px;font-size:17px}
+  #catalog-decisions strong {font-size:14px}
+  #catalog-decisions small {font-size:13px;line-height:1.45;word-break:keep-all}
+  #catalog-decisions button>span:last-child {padding:9px 10px;font-size:12px}
+  #catalog-panel[data-view=one] .catalog-heading {flex-wrap:wrap}
+}
