@@ -1,0 +1,165 @@
+-- Internal request state, never exposed through the REST API. The only credential
+-- in this table authorizes stateless public-source reads, not database access.
+create table if not exists rl.catalog_http(
+ id integer primary key check(id=1), endpoint text not null check(endpoint ~ '^https://[a-z0-9-]+[.]pages[.]dev/tick$'),
+ token text not null, request_id bigint, sent timestamptz, revision uuid, snapshot text,
+ last_check timestamptz, last_result text, live boolean not null default false
+);
+create table if not exists rl.catalog_batch(
+ revision uuid primary key, snapshot text, state jsonb not null, steps integer not null default 1, touched timestamptz default now()
+);
+revoke all on rl.catalog_http,rl.catalog_batch from public,anon,authenticated;
+create or replace function rl.catalog_rows(g text,k text) returns jsonb language sql stable
+set search_path=pg_catalog,public as $$
+ select coalesce(jsonb_agg(to_jsonb(c) order by c.id),'[]') from
+ (select id,"nameKo","nameEn","imageUrl",tier,element,"weaponType",slug,region,metadata,"updatedAt"
+ from public."Character" where "gameId"=g and kind=k) c;
+$$;
+
+create or replace function rl.catalog_payload(r uuid) returns jsonb language sql stable
+set search_path=pg_catalog,public as $$
+ select jsonb_build_object('op','catalog','game',jsonb_build_object(
+ 'slug',g.slug,'nameKo',g."nameKo",'nameEn',g."nameEn",'kind',s.kind,'sources',s.sources,
+ 'request',s.request,'approved_sources',s.approved_sources,'approved_slug',s.approved_slug,
+ 'changed',s.changed,'fingerprint',s.fingerprint,'result',jsonb_build_object('audited',s.result->'audited','token',s.result->'token')),
+ 'existing',rl.catalog_rows(s.game_id,s.kind))
+ from public."CharacterSync" s join public."Game" g on g.id=s.game_id where revision=r;
+$$;
+
+create or replace function rl.catalog_finish(r uuid,snap text,answer jsonb) returns text
+language plpgsql set search_path=pg_catalog,public as $$
+declare s public."CharacterSync"; slug0 text; changes jsonb; res jsonb; fields jsonb;
+ msg text; source_list text[]; enabled_now boolean; n integer; i record; note text;
+begin
+ select * into s from public."CharacterSync" where revision=r for update;
+ if not found then return 'cancelled'; end if;
+ select slug into slug0 from public."Game" where id=s.game_id for share;
+ msg:=left(answer->>'error',180);
+ if msg is null and md5(rl.catalog_payload(r)::text) is distinct from snap then
+   update public."CharacterSync" set lease_until=null,revision=gen_random_uuid() where revision=r;
+   return 'changed';
+ end if;
+ if msg is null and answer ? 'pending' then
+   if octet_length((answer->'pending')::text)>6000000 or exists(select from rl.catalog_batch where revision=r and steps>=200)
+   then msg:='수집 분할 한도 초과';
+   else
+     insert into rl.catalog_batch(revision,snapshot,state) values(r,snap,answer->'pending')
+     on conflict(revision) do update set state=excluded.state,steps=rl.catalog_batch.steps+1,touched=now(),snapshot=snap;
+     update public."CharacterSync" set lease_until=null,due=now() where revision=r;
+     return 'pending';
+   end if;
+ end if;
+ if msg is null then
+   res:=answer->'result'; changes:=answer->'changes';
+   if not coalesce(res->>'mode'=coalesce(s.request,'sync') or
+    (s.request='apply' and res->>'mode'='preview'),false) or
+    jsonb_typeof(changes) is distinct from 'array' or (res->>'total')::int not between 1 and 3000 then raise exception 'invalid reply'; end if;
+   if res->>'mode'='preview' and jsonb_array_length(changes)>0 then raise exception 'preview'; end if;
+   if res->>'mode'='apply' and (s.result->>'token' is null or s.result->>'token' is distinct from res->>'token') then raise exception 'approval'; end if;
+   if jsonb_array_length(changes)>0 then
+     lock table public."Character" in share row exclusive mode;
+     if md5(rl.catalog_payload(r)::text) is distinct from snap then raise exception 'stale';end if;
+     for fields in select value from jsonb_array_elements(changes) loop
+       if fields ? 'imageUrl' and (fields->>'imageUrl' !~ '^https://' or fields->>'imageUrl' ~ '[<>"''[:cntrl:]]') then raise exception 'invalid image';end if;
+       select * into i from jsonb_populate_record(null::public."Character",fields);
+       if i.id is null then
+         if res->>'mode'='audit' or coalesce(i."nameKo",'')='' or i."imageUrl" is null then raise exception 'incomplete row';end if;
+         insert into public."Character"(id,"gameId","nameKo","nameEn",tier,element,"weaponType",slug,region,metadata,"imageUrl",
+         "sortOrder",kind,"createdAt","updatedAt","basePrice","isActive","isLimited")
+         values(gen_random_uuid()::text,s.game_id,i."nameKo",i."nameEn",i.tier,i.element,i."weaponType",i.slug,i.region,i.metadata,i."imageUrl",
+         (select coalesce(max("sortOrder"),0)+1 from public."Character" where "gameId"=s.game_id),s.kind,now(),now(),0,true,false);
+       else
+         update public."Character" c set "nameEn"=coalesce(i."nameEn",c."nameEn"),tier=coalesce(i.tier,c.tier),
+           element=coalesce(i.element,c.element),"weaponType"=coalesce(i."weaponType",c."weaponType"),slug=coalesce(i.slug,c.slug),
+           region=coalesce(i.region,c.region),metadata=coalesce(i.metadata,c.metadata),"imageUrl"=coalesce(i."imageUrl",c."imageUrl"),"updatedAt"=now()
+           where c.id=i.id and c."gameId"=s.game_id and c.kind=s.kind;
+         if not found then raise exception 'unknown row';end if;
+       end if;
+     end loop;
+   end if;
+   source_list:=array(select jsonb_array_elements_text(answer->'sources'));
+   note:=answer->>'notice';
+ else
+   res:=jsonb_build_object('mode',coalesce(s.request,'sync'),'error',msg,'audited',s.result->'audited');
+   note:='동기화 실패'; source_list:=s.sources;
+ end if;
+ delete from rl.catalog_batch where revision=r;
+ n:=case when msg is null then 0 else s.failures+1 end;
+ enabled_now:=msg is null and res->>'mode'='apply';
+ update public."CharacterSync" set enabled=enabled or enabled_now,request=null,lease_until=null,
+  revision=gen_random_uuid(), approved_sources=case when enabled_now then source_list else approved_sources end,
+  approved_slug=case when enabled_now then slug0 else approved_slug end,
+  failures=n,notice=note,result=res,checked=now(),sources=source_list,
+  changed=case when msg is null and fingerprint is distinct from answer->>'fingerprint' then now() else changed end,
+  fingerprint=coalesce(answer->>'fingerprint',fingerprint),
+  due=case when n=1 then now()+interval '30 minutes' else
+   (date_trunc('day',now() at time zone 'UTC'+interval '4 hours')+interval '20 hours') at time zone 'UTC' end
+ where revision=r;
+ insert into public."ImportLog"(id,"ranAt",game,added,updated,error,detail)
+ values(gen_random_uuid()::text,now(),slug0||case when s.kind='support' then '-support' else '' end,
+ coalesce(jsonb_array_length(res->'added'),0),coalesce((res->>'updated')::int,0),msg,
+ jsonb_build_object('mode',res->'mode','added',coalesce(res->'added','[]'),'missing',coalesce(res->'missing','[]'),
+ 'deferred',array(select t->>'name' from jsonb_array_elements(res->'held') t),'notice',note));
+ return case when msg is null then 'ok' else 'failed' end;
+end$$;
+
+create or replace function rl.catalog_radar(answer jsonb) returns text language plpgsql set search_path=pg_catalog,public as $$
+declare ok boolean:=coalesce((answer->>'ok')::boolean,false);
+begin
+ if ok then
+   insert into public."GameRadar"(key,item)
+   select key,item from jsonb_to_recordset(answer->'items') as x(key text,item jsonb)
+   where item->>'url' like 'https://%' limit 1000
+   on conflict(key) do update set
+     item=case when "GameRadar".item->>'released'='true' and excluded.item->>'released'='false'
+       then "GameRadar".item else excluded.item end,
+     seen=case when "GameRadar".item->>'released'='false' and excluded.item->>'released'='true' and not "GameRadar".hidden then false else "GameRadar".seen end,
+     notified=case when "GameRadar".item->>'released'='false' and excluded.item->>'released'='true' and not "GameRadar".hidden then false else "GameRadar".notified end;
+ end if;
+ update public."RadarStatus" set checked=now(),errors=case when ok then array(select jsonb_array_elements_text(answer->'errors')) else array['신작 출처 응답 실패'] end,
+ due=now()+case when ok then interval '12 hours' else interval '2 hours' end where id=1;
+ return case when ok then 'radar' else 'radar error' end;
+end$$;
+
+-- One in-flight request at a time. A queued response has no authority to choose
+-- the game, approval token or DB operation. Never send user or listing data.
+create or replace function rl.catalog_dispatch() returns void language plpgsql
+set search_path=pg_catalog,public as $$
+declare cfg rl.catalog_http; reply record; answer jsonb; result0 text; r uuid; payload jsonb; h text; cache jsonb; req bigint;
+begin
+ select * into cfg from rl.catalog_http where id=1 for update skip locked;
+ if not found then return;end if;
+ if cfg.request_id is not null then
+   select status_code,content into reply from net._http_response where id=cfg.request_id;
+   if not found and cfg.sent>now()-interval '4 minutes' then return; end if;
+   begin
+     if reply.status_code=200 and octet_length(reply.content)<8000000 then answer:=reply.content::jsonb;
+     else answer:=jsonb_build_object('error','수집기 HTTP '||coalesce(reply.status_code::text,'timeout')); end if;
+     if cfg.revision is null then result0:=rl.catalog_radar(answer);
+     else result0:=rl.catalog_finish(cfg.revision,cfg.snapshot,answer);end if;
+   exception when others then
+     answer:=jsonb_build_object('error','수집기 저장 오류 '||sqlstate);
+     if cfg.revision is null then result0:=rl.catalog_radar(answer);
+     else result0:=rl.catalog_finish(cfg.revision,cfg.snapshot,answer);end if;
+   end;
+   update rl.catalog_http set request_id=null,revision=null,snapshot=null,last_check=now(),last_result=result0 where id=1;
+ end if;
+ delete from rl.catalog_batch where touched<now()-interval '1 day';
+ if exists(select from public."RadarStatus" where id=1 and due<=now()) then
+   select jsonb_build_object('op','radar','games',coalesce(jsonb_agg(jsonb_build_object('nameKo',"nameKo",'nameEn',"nameEn")),'[]')) into payload from public."Game";
+ elsif cfg.live then
+   select revision into r from public."CharacterSync"
+   where (request is not null or (enabled and due<=now())) and (lease_until is null or lease_until<now())
+   order by request nulls last,due,game_id,kind limit 1 for update skip locked;
+   if not found then return; end if;
+   payload:=rl.catalog_payload(r);
+   h:=md5(payload::text);
+   select state into cache from rl.catalog_batch where revision=r and snapshot=h;
+   if cache is not null then payload:=payload||jsonb_build_object('state',cache);end if;
+   update public."CharacterSync" set lease_until=now()+interval '5 minutes' where revision=r;
+ else return; end if;
+ select net.http_post(url:=cfg.endpoint,headers:=jsonb_build_object('Content-Type','application/json','x-catalog-token',cfg.token),
+  body:=payload,timeout_milliseconds:=100000) into req;
+ update rl.catalog_http set sent=now(),request_id=req,revision=r,snapshot=h where id=1;
+end$$;
+revoke all on function rl.catalog_rows(text,text),rl.catalog_payload(uuid),rl.catalog_finish(uuid,text,jsonb),rl.catalog_radar(jsonb),rl.catalog_dispatch() from public,anon,authenticated;

@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "buffer": "6.0.3",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "prettier": "3.6.2",
+    "wrangler": "4.177.0"
+  }
+}

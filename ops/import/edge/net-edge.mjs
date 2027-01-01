@@ -8,7 +8,7 @@ const hosts = new Set(
     'raw.githubusercontent.com api.github.com cdn.jsdelivr.net umapyoi.net gametora.com static.nanoka.cc ' +
     'umamusume.kakaogames.com enka.network genshin-db-api.vercel.app schaledb.com static-pubcomm.onstove.com ' +
     'www.czncompass.com cookierunkingdom.fandom.com static.wikia.nocookie.net store.steampowered.com itunes.apple.com ' +
-    'baslimbus.info assets.umapyoi.net assets.ambr.top act-webstatic.hoyoverse.com fastcdn.hoyoverse.com upload-os-bbs.hoyolab.com upload-os-bbs.mihoyo.com webstatic.hoyoverse.com ' +
+    'image.baslimbus.info baslimbus.info assets.umapyoi.net assets.ambr.top act-webstatic.hoyoverse.com fastcdn.hoyoverse.com upload-os-bbs.hoyolab.com upload-os-bbs.mihoyo.com webstatic.hoyoverse.com ' +
     (globalThis.Deno?.env.get('CATALOG_ORIGINS') || '')
   ).split(/[ ,]+/),
 )

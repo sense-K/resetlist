@@ -75,12 +75,13 @@ const extra = {
       ),
     ].map(([, sourceId, nameKo, file]) => ({ sourceId, nameKo, imageUrl: gh + repo + file }))
   },
-  async leehwan() {
+  async leehwan({ detail } = {}) {
     const repo = 'j-webhub/nte/HEAD/dist/'
     const index = await raw(repo + 'data/characters/index.json')
     return (
       await pool(index.releasedCharacterIds, async (slug) => {
-        const { roster: c } = await raw(repo + 'data/characters/' + safePath(slug) + '.json')
+        const load = () => raw(repo + 'data/characters/' + safePath(slug) + '.json')
+          const { roster: c } = detail ? await detail(slug, load) : await load()
         return (
           c.released && {
             snapshot: index.rosterMetadata?.snapshotDate,
@@ -229,7 +230,7 @@ export async function collect(game, existing, sources = [], preview = false, opt
   const slug = game.kind === 'support' ? 'umamusume-support' : game.slug
   if (!sources.length && supported.includes(slug)) {
     const adapter = adapters.includes(slug) ? await import('./games/' + slug + '.mjs') : null
-    const rows = await retry(() => (adapter ? adapter.fetchCharacters({ existing, ...options }) : extra[slug]()))
+    const rows = await retry(() => (adapter ? adapter.fetchCharacters({ existing, ...options }) : extra[slug](options)))
     return { rows, source: slug }
   }
   if (!sources.length && !preview) throw Error('도감 미리보기가 필요해요')

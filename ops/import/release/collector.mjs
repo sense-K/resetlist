@@ -1,0 +1,137 @@
+// Stateless Pages worker. Only Supabase can schedule work and commit changes.
+// The deployment replaces the marker with a digest. Database credentials never leave Supabase/CI.
+import { prepare } from '../worker.mjs'
+import { collect } from '../catalog.mjs'
+import { candidates, sources } from '../radar.mjs'
+import { sourceFetch } from '../edge/net-edge.mjs'
+import { fetchCharacters } from '../games/starrail.mjs'
+import { createHash } from './hash.mjs'
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+const expected = '__RL_REQUEST_DIGEST__'
+const json = (x) => Response.json(x, { headers: { 'Cache-Control': 'no-store' } })
+const auditFailure = (s) => s === 403 || s === 429 || s >= 500
+async function checkImage(url) {
+  if (!/^https:\/\/[^\s<>"'\\`]+$/u.test(url)) throw Error('이미지 주소')
+  const res = await sourceFetch(url, { headers: { Range: 'bytes=0-1023' } })
+  try {
+    if (auditFailure(res.status)) throw Error('원본 일시 오류')
+    if (!res.ok || !/^image\/(webp|png|jpeg|gif|avif)(;|$)/i.test(res.headers.get('content-type') || ''))
+      throw Error('이미지 응답')
+    const reader = res.body.getReader()
+    const { value } = await reader.read()
+    await reader.cancel()
+    if (!value || value.length < 12) throw Error('이미지 누락')
+    const signature = String.fromCharCode(...value.slice(0, 12))
+    if (!/^(\x89PNG|GIF8|\xff\xd8\xff|RIFF....WEBP|....ftypavi)/s.test(signature)) throw Error('이미지 형식')
+  } finally {
+    if (res.body && !res.body.locked) await res.body.cancel()
+  }
+  return true
+}
+async function catalog({ game: g, existing, state = {} }) {
+  let remaining = 12,
+    deferred = false
+  const details = (state.details ??= {})
+  const checked = (state.checked ??= {})
+  const detail = async (name, load) => {
+    const k = 'k' + name
+    if (Object.hasOwn(details, k)) return details[k]
+    if (remaining-- <= 0) {
+      deferred = true
+      throw Error('pending')
+    }
+    return (details[k] = await load())
+  }
+  const read = async (url, audit = false) => {
+    // Local files, operator-managed uploads and unknown hosts must not be replaced on a transient error.
+    if (audit && (!url.startsWith('https:') || url.includes('/storage/'))) return true
+    if (Object.hasOwn(checked, url)) {
+      if (checked[url]) return true
+      throw Error('이미지 재확인')
+    }
+    if (remaining-- <= 0) {
+      deferred = true
+      throw Error('pending')
+    }
+    try {
+      return (checked[url] = await checkImage(url))
+    } catch (e) {
+      if (audit && !/이미지 응답|이미지 형식|이미지 누락/.test(e.message)) return (checked[url] = true)
+      checked[url] = false
+      throw e
+    }
+  }
+  try {
+    const p = await prepare({ query: async () => ({ rows: existing }) }, g, {
+      collect: async (...args) => {
+        state.list ??= await collect(...args, { offlineBrowser: true, detail })
+        delete state.details
+        return state.list
+      },
+      read,
+      digest: () => true,
+    })
+    if (!deferred) {
+      const { result, notice, fingerprint, sources } = p
+      return {
+        result,
+        notice,
+        fingerprint,
+        sources,
+        changes: p.selected.map(({ id, fields }) => ({ id, ...fields })),
+      }
+    }
+  } catch (e) {
+    if (!deferred) throw e
+  }
+  return { pending: state }
+}
+async function radar(games) {
+  const errors = [],
+    counts = {}
+  const data = await Promise.all(
+    Object.entries(sources).map(async ([name, fn]) => {
+      try {
+        const rows = await fn()
+        counts[name] = rows.length
+        if (rows.length) return rows
+      } catch {}
+      errors.push(name)
+      return []
+    }),
+  )
+  return {
+    items: [...candidates(data.flat(), games)].map(([key, item]) => ({ key, item })),
+    errors,
+    counts,
+    ok: Object.values(counts).some((n) => n > 0),
+  }
+}
+export default {
+  async fetch(request) {
+    if (
+      request.method !== 'POST' ||
+      new URL(request.url).pathname !== '/tick' ||
+      sha(request.headers.get('x-catalog-token') || '') !== expected
+    )
+      return new Response(null, { status: 403 })
+    try {
+      const body = await request.json()
+      if (body.op === 'probe') {
+        const rows = await fetchCharacters()
+        const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
+        return json({ count: rows.length, image: !!sample && (await checkImage(sample.imageUrl)) })
+      }
+      if (body.op === 'radar') return json(await radar(body.games))
+      if (body.op === 'catalog') return json(await catalog(body))
+      return new Response(null, { status: 400 })
+    } catch (e) {
+      return json({
+        error: String(e.message)
+          .replace(/https?:\S+/g, '[주소]')
+          .replace(/[<>"'\x00-\x1f]/g, '')
+          .slice(0, 120),
+      })
+    }
+  },
+}
