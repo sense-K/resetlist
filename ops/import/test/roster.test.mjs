@@ -65,10 +65,7 @@ test('wiki and guide markup, inactive scripts, bad hosts, duplicates, non-playab
   ]) {
     const url = origin + '/wiki/Characters'
     const { rows } = parseRoster(html, url, game)
-    assert.deepEqual(
-      rows.map((r) => r.nameKo).sort(),
-      ['가람', '루미'],
-    )
+    assert.deepEqual(rows.map((r) => r.nameKo).sort(), ['가람', '루미'])
     assert.equal(parseRoster(html, url, { nameKo: '다른게임' }).rows.length, 0)
   }
   await assert.rejects(sourceFetch('https://nexon.com.example.org/characters'), /허용되지/)
@@ -126,4 +123,53 @@ test('audit switches a broken primary to verified wiki art, preserving healthy a
   assert.equal((await audit(row.imageUrl)).changes[0].fields.imageUrl, row.imageBackup)
   assert.equal((await audit(row.imageBackup)).changes.length, 0)
   assert.equal((await audit('https://test.invalid/storage/admin/manual.webp')).changes.length, 0)
+})
+
+test('Silver Palace: recognize the radar title and merge playable IDs, not costumes or duplicate titles', async () => {
+  const game = { nameKo: '실버 팰리스', nameEn: 'Silver Palace', slug: 'silverpalace', kind: 'character' }
+  const names = ['雾宁', '海基', '法索', '别名', '未知']
+  const release = names.map((name, i) => ({ id: String(i + 1001), name, rarity: 5 }))
+  const guide = [
+    { id: '1001', name: { ko: '탐정' }, rarity: 5 },
+    { id: '1003', name: { ko: '퍼소', en: 'Firtho', 'zh-CN': '法索' }, rarity: 5 },
+    { id: '1004', name: { ko: '알프', 'zh-CN': '阿芙' }, rarity: 5 },
+  ]
+  const index = {
+    stats: {
+      characters: Object.fromEntries(release.slice(0, 4).map((c) => [c.id, { character_id: Number(c.id) }])),
+    },
+  }
+  const readText = async (url) =>
+    JSON.stringify(url.includes('release-roster') ? release : url.includes('records/') ? guide : index)
+  const p = await collect(game, [], [], true, { readText })
+  assert.equal(p.source, 'silverpalace')
+  assert.deepEqual(
+    p.rows.slice(0, 3).map((c) => c.nameKo),
+    ['무닌', '후긴', '퍼소'],
+  )
+  assert.match(p.rows[1].imageUrl, /icon_character_head_1002.webp$/)
+  assert.match(p.rows[2].imageBackup, /T_Character_Bust_1003.webp$/)
+  assert.equal(p.rows[3].review, '출처별 캐릭터 정보 불일치')
+  assert.equal(p.rows[4].review, '플레이 가능 여부 미확인')
+  assert.deepEqual(
+    (
+      await collect({ ...game, nameKo: '실버팰리스', nameEn: '', slug: 'game-1' }, [], [], false, {
+        readText,
+      })
+    ).rows,
+    p.rows,
+  )
+  const manual = await collect(game, [], ['https://example.org/characters.json'], true, {
+    readText: async () => JSON.stringify([{ name: { ko: '유나', en: 'Yuna' }, image: '/hero.png' }]),
+  })
+  assert.equal(manual.rows[0].nameKo, '유나')
+  assert.equal(manual.rows[0].nameEn, 'Yuna')
+  await assert.rejects(
+    collect(game, [], [], true, {
+      readText: async () => {
+        throw Error()
+      },
+    }),
+    /실버 팰리스 .*조회 실패/,
+  )
 })

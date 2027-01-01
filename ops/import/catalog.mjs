@@ -1,3 +1,4 @@
+import { isSilverPalace, silverPalace } from './silver-palace.mjs'
 import { findPages, parseRoster, evidence, resolveImage, readText, normalize } from './roster-web.mjs'
 import { isPromilia, promilia } from './promilia.mjs'
 import { raw, pool, retry } from './net.mjs'
@@ -99,7 +100,7 @@ const extra = {
   },
   'cookie-run': cookies,
 }
-export const supported = [...adapters, ...Object.keys(extra), 'azurpromilia']
+export const supported = [...adapters, ...Object.keys(extra), 'azurpromilia', 'silverpalace']
 
 export function cookiePage(p) {
   const text = p.revisions?.[0]?.slots?.main?.content || ''
@@ -172,8 +173,9 @@ export function feed(data, url) {
       return {
         sourceId: c.id ?? c.code,
         slug: c.slug,
-        nameKo: c.nameKo || c.names?.ko || c.ko || c.name,
-        nameEn: c.nameEn || c.names?.en || c.en,
+        nameKo:
+          c.nameKo || c.names?.ko || c.ko || c.name?.ko || (typeof c.name === 'string' ? c.name : undefined),
+        nameEn: c.nameEn || c.names?.en || c.en || c.name?.en,
         tier: c.tier ?? c.rarity ?? c.stars,
         element: c.element,
         weaponType: c.weaponType,
@@ -216,7 +218,10 @@ export async function discover(game, env = process.env) {
       )
         continue
       if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(item.full_name) || item.archived) continue
-      matches.set(item.full_name, Number(/도감|공략|wiki|guide|database|캐릭터|characters/i.test(text)))
+      const score =
+        Number(/캐릭터|characters/i.test(text)) +
+        2 * Number(/도감|공략|wiki|guide|database|planner/i.test(text))
+      matches.set(item.full_name, score)
     }
   }
   const repos = [...matches].sort((a, b) => b[1] - a[1]).slice(0, 4)
@@ -266,6 +271,8 @@ export async function discover(game, env = process.env) {
 }
 export async function collect(game, existing, sources = [], preview = false, options = {}) {
   const slug = game.kind === 'support' ? 'umamusume-support' : game.slug
+  if (!sources.length && game.kind !== 'support' && isSilverPalace(game))
+    return silverPalace(options.readText)
   if (!sources.length && game.kind !== 'support' && isPromilia(game)) return promilia(options.readText)
   if (!sources.length && supported.includes(slug)) {
     const adapter = adapters.includes(slug) ? await import('./games/' + slug + '.mjs') : null
