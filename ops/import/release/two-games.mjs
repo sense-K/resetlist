@@ -81,14 +81,17 @@ async function main() {
   s.result->>'error' as error,s.result->'recovery' as recovery,s.result->>'recovered' as recovered,
   s.approved_slug=g.slug and s.approved_sources=s.sources as approved,
   md5(rl.catalog_payload(s.revision)::text) as snap,rl.catalog_payload(s.revision) as body,
-  exists(select from rl.catalog_batch where revision=s.revision) as batch,
+  (select steps from rl.catalog_batch where revision=s.revision) as steps,
+  (select state from rl.catalog_batch where revision=s.revision and snapshot=md5(rl.catalog_payload(s.revision)::text)) as cached,
+  exists(select from rl.catalog_http where revision=s.revision and request_id is not null) as flight,
+  s.checked, s.lease_until>now() as leased,
   (select count(*)::int from public."Character" c where c."gameId"=s.game_id and c.kind=s.kind and c."isActive") as active
   from public."CharacterSync" s join public."Game" g on g.id=s.game_id
   where g.slug=$1 and s.kind='character'`
   async function sync(slug) {
-    const s = await one(select, [slug])
+    let s = await one(select, [slug])
     ensure(s?.enabled && s.approved && s.body.game.slug === slug, 'Expected approved game')
-    report(
+    console.log(
       slug +
         ' before active ' +
         s.active +
@@ -99,8 +102,10 @@ async function main() {
         ' / ' +
         (s.recovery?.state || 'no recovery marker'),
     )
-    ensure(!s.request && !s.lease_until && !s.batch, 'In progress, no concurrent writes')
+    report(slug+' request '+(s.request||'daily')+' leased '+!!s.leased+' flight '+s.flight+' cached steps '+(s.steps||0)+' details '+Object.keys(s.cached?.details||{}).length+' icons '+Object.keys(s.cached?.checked||{}).length+' last '+s.checked?.toISOString()+' due '+s.due.toISOString())
+    ensure(!s.request || s.request==='sync','Operator request active')
     const body = s.body
+    if(s.cached)body.state=s.cached
     let reply,
       steps = 0
     do {
@@ -112,6 +117,7 @@ async function main() {
         reply = { error: e.safe, fault: 'network' }
       }
       if (reply.pending) {
+        if(steps===1)report(slug+' initial detail count '+Object.keys(reply.pending.details||{}).length+' icons '+Object.keys(reply.pending.checked||{}).length)
         body.state = reply.pending
         if (steps % 10 === 0) console.log(slug + ' step ' + steps)
       }
@@ -148,6 +154,18 @@ async function main() {
           r.imageFailures,
       )
     }
+    if(reply.error && (s.steps || s.flight || s.leased))return false
+    // Let an actual in-flight result finish. An idle, split task can be finished
+    // from the same immutable snapshot, never replace the result of another run.
+    for(let i=0;i<12;i++){
+      const check=await one(select,[slug])
+      if(check.revision!==s.revision){
+        report(slug+' concurrent finish failures '+check.failures+' active '+check.active+' recovered '+check.recovered+' '+safe(check.error))
+        return !check.failures && check.recovered==='true'
+      }
+      if(!check.flight && !check.leased)break
+      await wait(5500)
+    }
     await db.query('begin')
     try {
       await db.query("set local lock_timeout='6s'")
@@ -157,9 +175,7 @@ async function main() {
           locked.snap === s.snap &&
           locked.enabled &&
           locked.approved &&
-          !locked.lease_until &&
-          !locked.request &&
-          !locked.batch,
+          !locked.leased && !locked.flight && locked.request===s.request,
         'Concurrent update',
       )
       const result = await one('select rl.catalog_finish($1,$2,$3::jsonb) done', [
@@ -206,6 +222,11 @@ async function main() {
     )
     return !reply.error && !a.recovery
   }
+  const cron=await one(`select h.last_result,h.last_check,h.sent,h.request_id is not null as pending,
+     coalesce((select count(*) from rl.catalog_batch),0) as batches,
+     (select count(*) from public."CharacterSync" where (enabled or request is not null) and due<now()) as backlog
+     from rl.catalog_http h where h.id=1`)
+  report('cron '+safe(cron.last_result)+' at '+cron.last_check?.toISOString()+' pending '+cron.pending+' batches '+cron.batches+' backlog '+cron.backlog)
   let ok = true
   for (const slug of ['genshin', 'umamusume']) {
     stage = slug
