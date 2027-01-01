@@ -12,10 +12,15 @@
   vertical-align: middle;
   margin-right: 6px;
 }
-body:has(#char-drawer[open], #currency-drawer[open]) {
+body:has(#char-drawer[open], #currency-drawer[open], #server-drawer[open]) {
   overflow: hidden;
 }
-.admin-layout:has(#section-characters.active, #section-currencies.active) {
+.admin-layout:has(
+  #section-characters.active,
+  #section-currencies.active,
+  #section-servers.active,
+  #section-games.active
+) {
   .admin-logo img {
     display: block;
   }
@@ -48,7 +53,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     background: #f4f7ff;
     letter-spacing: -0.025em;
   }
-  button,
+  button:where(:not(.btn-sm)),
   input,
   select {
     min-width: 0;
@@ -56,7 +61,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     color: inherit;
     letter-spacing: inherit;
   }
-  button {
+  button:where(:not(.btn-sm)) {
     cursor: pointer;
     border: 0;
     display: inline-flex;
@@ -514,7 +519,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     color: var(--muted);
     text-align: center;
   }
-  :is(#char-drawer, #currency-drawer) {
+  :is(#char-drawer, #currency-drawer, #server-drawer) {
     position: fixed;
     inset: 0 0 0 auto;
     max-height: 100%;
@@ -527,11 +532,11 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     margin: 0;
     box-shadow: -8px 0 48px #13214918;
   }
-  :is(#char-drawer, #currency-drawer)[open] {
+  :is(#char-drawer, #currency-drawer, #server-drawer)[open] {
     display: flex;
     flex-direction: column;
   }
-  :is(#char-drawer, #currency-drawer)::backdrop {
+  :is(#char-drawer, #currency-drawer, #server-drawer)::backdrop {
     background: #1323494d;
   }
   .dhead,
@@ -625,7 +630,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     background: #fff0f4;
     color: #c1505b;
   }
-  :is(#char-toast, #currency-toast) {
+  :is(#char-toast, #currency-toast, #server-toast) {
     position: fixed;
     left: 50%;
     bottom: 40px;
@@ -689,11 +694,11 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     .mobile {
       display: flex;
     }
-    :is(#mobileLogo, #currency-logo) {
+    :is(#mobileLogo, #currency-logo, #server-logo, #game-logo) {
       color: var(--ink);
       font: 21px Guild;
     }
-    :is(#mobileLogo, #currency-logo) img {
+    :is(#mobileLogo, #currency-logo, #server-logo, #game-logo) img {
       width: 27px;
       transform: translateY(-2px);
     }
@@ -881,7 +886,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
   #char-tier {
     max-width: min(200px, 100%);
   }
-  :is(#char-error, #currency-error) {
+  :is(#char-error, #currency-error, #server-error) {
     color: #b43038;
     margin-top: 10px;
   }
@@ -985,25 +990,26 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
   justify-content: space-between;
   margin-bottom: 12px;
 }
-:is(#char-image-address, #currency-image-address) summary {
+:is(#char-image-address, #currency-image-address, #server-image-address) summary {
   color: #485e91;
   cursor: pointer;
   font-size: 13px;
 }
-:is(#char-image-address, #currency-image-address) input {
+:is(#char-image-address, #currency-image-address, #server-image-address) input {
   margin-top: 8px;
 }
-:is(#section-characters, #section-currencies) .inside .plate button {
+:is(#section-characters, #section-currencies, #section-servers) .inside .plate button {
   display: flex;
 }
-:is(#section-characters, #section-currencies) :is(#char-error, #currency-error):not(:empty) {
+:is(#section-characters, #section-currencies, #section-servers)
+  :is(#char-error, #currency-error, #server-error):not(:empty) {
   padding: 10px;
   background: #fff1ee;
   border-radius: 8px;
 }
 
 /* Currency inventory shares the roster shell, controls and side drawer. */
-.admin-layout #section-currencies.active {
+.admin-layout :is(#section-currencies, #section-servers).active {
   .row {
     grid-template-columns: 58px minmax(0, 2fr) 1fr 0.75fr 105px;
   }
@@ -1040,33 +1046,33 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
   .name small {
     display: none;
   }
-  #currency-hint {
+  :is(#currency-hint, #server-hint) {
     color: #667796;
     padding: 18px 25px;
     font-size: 13px;
   }
-  #currency-summary {
+  :is(#currency-summary, #server-summary) {
     margin: 0 24px 20px;
     border-radius: 12px;
     background: #f1f5ff;
     color: #304fd6;
     padding: 12px 16px;
   }
-  #currency-summary div {
+  :is(#currency-summary, #server-summary) div {
     flex: 1;
   }
-  #currency-summary small {
+  :is(#currency-summary, #server-summary) small {
     margin-left: 12px;
     font-size: 13px;
     color: #526589;
   }
-  #currency-summary .btn,
+  :is(#currency-summary, #server-summary) .btn,
   .currency-option .btn {
     height: 34px;
     font-size: 13px;
     padding: 0 12px;
   }
-  #currency-overview b {
+  :is(#currency-overview, #server-overview) b {
     color: #3456e3;
   }
   .chooser {
@@ -1080,7 +1086,7 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     color: #667796;
     margin-top: 4px;
   }
-  #currency-state {
+  :is(#currency-state, #server-state) {
     margin: 10px 0;
   }
   .currency-option {
@@ -1096,16 +1102,16 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
   .chooser svg {
     flex: none;
   }
-  #currency-pane .plate img {
+  :is(#currency-pane, #server-pane) .plate img {
     object-fit: contain;
   }
-  #currency-pane .plate b {
+  :is(#currency-pane, #server-pane) .plate b {
     overflow-wrap: anywhere;
   }
-  #currency-error:empty {
+  :is(#currency-error, #server-error):empty {
     display: none;
   }
-  #currency-drawer[aria-busy='true'] {
+  :is(#currency-drawer, #server-drawer)[aria-busy='true'] {
     cursor: progress;
     opacity: 0.85;
   }
@@ -1123,32 +1129,198 @@ body:has(#char-drawer[open], #currency-drawer[open]) {
     .handle {
       width: 20px;
     }
-    #currency-summary {
+    :is(#currency-summary, #server-summary) {
       margin: 12px;
       padding: 10px;
       font-size: 13px;
     }
-    #currency-summary small {
+    :is(#currency-summary, #server-summary) small {
       display: block;
       margin: 3px 0 0;
       font-size: 12px;
     }
-    #currency-hint {
+    :is(#currency-hint, #server-hint) {
       padding: 14px;
       font-size: 12px;
     }
-    #currency-filter {
+    :is(#currency-filter, #server-filter) {
       width: 95px;
       padding: 0 5px;
     }
     .search {
       flex-basis: calc(100% - 106px);
     }
-    #currency-overview svg {
+    :is(#currency-overview, #server-overview) svg {
       display: none;
     }
-    #currency-drawer .dfoot .primary {
+    :is(#currency-drawer, #server-drawer) .dfoot .primary {
       min-width: 0;
     }
+  }
+}
+
+/* The same navigation follows the selected game across all four panels. */
+#game-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 23px;
+  border-bottom: 1px solid #cbdaef;
+}
+.admin-layout .admin-section.active #game-tabs button {
+  color: #445b84;
+  border-bottom: 3px solid transparent;
+  padding: 11px 16px;
+  gap: 7px;
+  font-size: 15px;
+  border-radius: 10px 10px 0 0;
+}
+.admin-layout .admin-section.active #game-tabs button[aria-current] {
+  color: #2e47e8;
+  background: #ffffffb3;
+  border-color: #3552ec;
+}
+#section-games #managed-game {
+  max-width: 52%;
+}
+#section-games .admin-card {
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+#section-games .btn-sm {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+#section-games .btn-gray {
+  background: #edf3ff;
+  color: #3351b6;
+}
+#section-games .btn-red {
+  color: #b84238;
+  background: #fff3f1;
+}
+#section-games button {
+  white-space: normal;
+}
+#section-games #game-mobile-nav {
+  padding: 0 0 12px;
+}
+#game-mobile-nav button {
+  padding: 10px;
+}
+#section-servers .plate .avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: white;
+}
+@media (max-width: 730px) {
+  #game-tabs {
+    gap: 0;
+    margin: 0 0 16px;
+  }
+  .admin-layout .admin-section.active #game-tabs button {
+    flex: 1;
+    padding: 10px 2px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .admin-layout .admin-section.active #game-tabs button svg {
+    width: 15px;
+  }
+  #section-games #catalog-create .catalog-row {
+    flex-wrap: wrap;
+  }
+  #section-games #catalog-submit {
+    white-space: normal;
+  }
+}
+@media (max-width: 380px) {
+  .admin-layout .admin-section.active #game-tabs button svg {
+    display: none;
+  }
+}
+#section-games.active .btn-sm.btn-black {
+  color: white;
+  background: #3552ec;
+}
+#section-games.active .btn-sm.btn-black:hover {
+  background: #203fd6;
+}
+#section-games.focused .wrap {
+  display: flex;
+  flex-direction: column;
+}
+#section-games.focused #catalog-create {
+  order: 1;
+}
+#section-games.focused .wrap > .admin-card:last-child {
+  order: 2;
+}
+#game-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#section-games #game-summary button {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  flex-wrap: wrap;
+  border-radius: 15px;
+  border: 1px solid #dae4fd;
+  padding: 16px 18px;
+  background: white;
+  gap: 9px;
+  text-align: left;
+}
+#section-games #game-summary button:hover {
+  border-color: #728bff;
+}
+#game-summary span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #31437a;
+}
+#game-summary svg {
+  color: #3757ef;
+}
+#game-summary strong {
+  font-size: 20px;
+}
+#game-summary small {
+  margin-left: auto;
+  color: #627298;
+  font-size: 12px;
+}
+#game-summary .queue {
+  color: #324edc;
+  background: #ecf2ff;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+@media (max-width: 730px) {
+  #game-summary {
+    gap: 7px;
+  }
+  #section-games #game-summary button {
+    padding: 12px;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #game-summary small {
+    margin: auto;
+  }
+  #game-summary .queue {
+    padding: 0 6px;
+  }
+  #game-summary span {
+    font-size: 13px;
+  }
+  #game-summary svg {
+    width: 15px;
   }
 }

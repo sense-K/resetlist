@@ -1,3 +1,4 @@
+import { findServers } from '../servers.mjs'
 import { findCurrencies } from '../currencies.mjs'
 import { findIcon } from './store-icon.mjs'
 // Stateless Pages worker. Only Supabase can schedule work and commit changes.
@@ -170,6 +171,7 @@ export default {
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
         return json({ count: rows.length, image: !!sample && (await checkImage(sample.imageUrl)) })
       }
+      if (body.op === 'server') return json(await findServers(body.game))
       if (body.op === 'currency') return json(await findCurrencies(body.game, checkImage))
       if (body.op === 'icon') return json(await findIcon(body.game, checkImage))
       if (body.op === 'radar') return json(await radar(body.games))

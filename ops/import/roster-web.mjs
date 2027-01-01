@@ -174,7 +174,9 @@ export async function readPage(item, game, read = readText) {
 export function evidence(pages) {
   return pages.map(({ label, url, rows, status }) => ({ label, url, count: rows.length, status }))
 }
-export async function pageSources(game, read, currency = false) {
+export async function pageSources(game, read, purpose = 'roster') {
+  const currency = purpose === 'currency'
+  const server = purpose === 'server'
   const choices = []
   const names = [game.nameKo, game.nameEn].map(normalize).filter((v) => v.length > 1)
   let english = game.nameEn
@@ -196,7 +198,7 @@ export async function pageSources(game, read, currency = false) {
     )
     const g = data.games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
     if (g) {
-      english = g.nameEn || (currency && g.fullName?.match(/\(([a-zA-Z].+)\)$/)?.[1]) || english
+      english = g.nameEn || ((currency || server) && g.fullName?.match(/\(([a-zA-Z].+)\)$/)?.[1]) || english
       for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
         if (official(candidate)) break
       }
@@ -235,17 +237,28 @@ export async function pageSources(game, read, currency = false) {
     .replace(/^-|-$/g, '')
   if (/^[a-z][a-z0-9-]{2,57}$/.test(slug)) {
     choices.push(
-      { label: '위키', url: 'https://' + slug + '.fandom.com/ko/wiki/' + (currency ? '재화' : '캐릭터') },
+      {
+        label: '위키',
+        url: 'https://' + slug + '.fandom.com/ko/wiki/' + (server ? '서버' : currency ? '재화' : '캐릭터'),
+      },
       {
         label: '위키',
         url:
           'https://' +
           slug.replaceAll('-', '') +
           '.wiki.gg/ko/wiki/' +
-          (currency ? 'Currencies' : 'Characters'),
+          (server ? 'Servers' : currency ? 'Currencies' : 'Characters'),
       },
-      { label: '공략', url: 'https://www.prydwen.gg/' + slug + (currency ? '/guides/' : '/characters/') },
+      {
+        label: '공략',
+        url: 'https://www.prydwen.gg/' + slug + (currency || server ? '/guides/' : '/characters/'),
+      },
     )
+  }
+  if (server) {
+    if (/^[a-z][a-z0-9-]{2,57}$/.test(slug))
+      choices.push({ label: '위키', url: 'https://' + slug + '.fandom.com/wiki/Servers' })
+    for (const choice of choices) choice.english = english
   }
   return choices
 }

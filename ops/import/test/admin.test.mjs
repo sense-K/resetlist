@@ -40,6 +40,13 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     },
   ])
   await page.exposeFunction('query', async ({ table, filters, update, insert, remove, range, rpc, args }) => {
+    if (rpc === 'rl_inventory_summary')
+      return { data: (await db.query('select rl_inventory_summary() result')).rows[0].result }
+    if (rpc === 'rl_server_admin')
+      return {
+        data: (await db.query('select rl_server_admin($1,$2,$3) result', [args.g, args.action, args.payload]))
+          .rows[0].result,
+      }
     if (rpc === 'rl_currency_admin') return { data: await currencyRPC(args.g, args.action, args.payload) }
     if (rpc) {
       const sql =
@@ -438,7 +445,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
           from generate_series(1,501) i;
         insert into "ImportLog"(id,game,"ranAt",added,updated,detail)
           values('genshin-log','genshin',now(),1,0,'{"added":["등록 확인"],"recovered":true}');`)
-        await page.locator('.admin-nav-item').filter({ hasText: '캐릭터 관리' }).click()
+        await page.click('#game-tabs [data-tab=characters]')
         await page.locator('#char-game-select:enabled').waitFor()
         await page.click('#char-game-select')
         await page.fill('#char-pane input', 'genshin')
@@ -512,7 +519,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
       'currency management: review, manual collection, upload, ordering and visibility',
       async () => {
         await page.setViewportSize({ width: 1280, height: 850 })
-        await page.click('#catalog-details [data-action=currencies]')
+        await page.click('#game-tabs [data-tab=currencies]')
         await page.locator('#currency-game').getByText(/원신/).waitFor()
         await page.getByText('미수집', { exact: true }).waitFor()
         await page.click('#currency-overview')
@@ -579,6 +586,48 @@ test('admin browser: radar → draft → preview → approve → publish → dir
         await page.locator('#currency-game').getByText(/니케/).waitFor()
         assert.equal(await page.inputValue('#currency-query'), '')
         assert.equal(await page.locator('#currency-rows .row').count(), 0)
+      },
+    )
+    await t.test(
+      'game tabs keep the same game across server review, roster, currency and overview',
+      async () => {
+        await db.exec(`insert into "Server"(id,"gameId","nameKo","nameEn") values('placeholder','nikke','통합','Global');
+       insert into rl.inventory_jobs(game_id,resource,checked,due,found_count,candidates)
+       values('nikke','server',now(),now()+interval '7 days',1,'{"한국":{"key":"한국","nameKo":"한국","source":"https://example.org/servers","kind":"guide"}}')
+       on conflict(game_id,resource) do update set candidates=excluded.candidates,checked=now(),due=excluded.due,found_count=1`)
+        await page.click('#game-tabs [data-tab=servers]')
+        await page.locator('#server-game').getByText(/니케/).waitFor()
+        await page.click('#server-summary [data-act=review]')
+        await page.click('#server-pane [data-act=candidate]')
+        assert.ok(await page.isChecked('#server-hide-default'))
+        await page.click('#server-drawer .primary')
+        await page.locator('#server-rows .name').getByText('한국').waitFor()
+        await page.locator('#server-rows .status.off').waitFor()
+        await page.click('#server-add')
+        await page.fill('#server-name', '일본')
+        await page.click('#server-drawer .primary')
+        await page.locator('#server-rows .name').getByText('일본').waitFor()
+        await page.click('#server-overview')
+        await page.click('#server-drawer [data-act=retry_all]')
+        await page.locator('#server-summary').getByText('수집 대기').waitFor()
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+        await page.click('#game-tabs [data-tab=characters]')
+        await page.locator('#char-game-select').getByText(/니케/).waitFor()
+        await page.click('#game-tabs [data-tab=games]')
+        await page.locator('.catalog-game').getByText(/니케/).waitFor()
+        assert.equal(await page.inputValue('#managed-game'), 'nikke')
+        await page.selectOption('#managed-game', 'genshin')
+        await page.click('#game-summary [data-open=servers]')
+        await page.locator('#server-game').getByText(/원신/).waitFor()
+        await db.exec(`update rl.server_jobs set candidates='{"아시아":{"key":"아시아","nameKo":"아시아","source":"https://example.org/regions","kind":"edition"}}' where game_id='nikke'`)
+        await page.click('#game-tabs [data-tab=games]')
+        await page.locator('.catalog-game').getByText(/원신/).waitFor()
+        await page.selectOption('#managed-game', '')
+        await inbox.getByText('서버 후보 1건').click()
+        await page.click('#server-pane [data-act=candidate]')
+        await page.click('#server-drawer .primary')
+        assert.equal(await page.locator('#server-form input:invalid').count(), 1)
+        await page.keyboard.press('Escape')
       },
     )
   } finally {

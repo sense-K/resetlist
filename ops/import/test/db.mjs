@@ -26,6 +26,8 @@ export async function currencyFixture(db) {
     create table net.queue(id bigserial,body jsonb);
     create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$
       insert into net.queue(body) values($3) returning id;$$;
+    alter table "Server" add column "isActive" boolean default true, add column "sortOrder" int default 0;
+    create table "Listing"(id text primary key,"gameId" text,"serverId" text references "Server"(id));
     create table "Currency"(id text primary key,"gameId" text references "Game"(id),"nameKo" text,"imageUrl" text,"ratePerUnit" int,"isActive" boolean,"sortOrder" int);
     create table "ListingCurrency"("currencyId" text references "Currency"(id) on delete cascade,amount int);
   `)

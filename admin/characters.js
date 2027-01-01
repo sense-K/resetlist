@@ -196,6 +196,7 @@ const characters = (() => {
     game = g
     by('char-toast').hidden = true
     selectedCharGameId = g.id
+    rememberGame('characters',g.id)
     selector.value = g.id
     selector.innerHTML = ic('game') + '<span>' + esc(gameName()) + '</span>' + ic('down')
     by('char-tools').disabled = false

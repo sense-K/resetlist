@@ -407,7 +407,7 @@
     // 서버 로드
     const serverSel = document.getElementById('server-select')
     serverSel.innerHTML = '<option value="">서버 선택</option>'
-    const { data: servers } = await db.from('Server').select('id, nameKo').eq('gameId', g.id)
+    const { data: servers } = await db.from('Server').select('id, nameKo').eq('gameId', g.id).eq('isActive', true).order('sortOrder').order('nameKo')
     if (selectedGame !== g) return
     servers?.forEach(s => {
       const opt = document.createElement('option')

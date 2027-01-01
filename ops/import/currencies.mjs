@@ -194,7 +194,7 @@ export async function findCurrencies(game, checkImage, read = readSource) {
     } catch {}
   })
   if (!rows.size) {
-    const choices = await pageSources(game, read, true)
+    const choices = await pageSources(game, read, 'currency')
     await pool(
       choices,
       async (item) => {

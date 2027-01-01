@@ -14,6 +14,8 @@ const mf = new Miniflare(
     script: js,
     compatibilityDate: '2025-09-01',
     outboundService: async (req) => {
+      if (req.url.endsWith('/utility/uid.py'))
+        return new Response('STARRAIL_SERVER_RANGE: Mapping = { "prod_official_asia": ("8",) }')
       if (req.url.endsWith('/WikiOutput/items.json')) {
         assert.equal(req.headers.get('range'), 'bytes=0-131071')
         const item = {
@@ -48,6 +50,8 @@ try {
   const r = await check({ op: 'probe' })
   console.log('Workerd', r)
   assert.ok(r.image)
+  const server = await check({ op: 'server', game: { slug: 'starrail' } })
+  assert.equal(server.candidates?.[0].nameKo, '아시아', server.error)
   const silver = await check({ op: 'currency', game: { slug: 'silver-palace' } })
   assert.equal(silver.candidates?.[0].nameKo, '리액터 결정', silver.error)
   assert.match(silver.candidates[0].imageUrl, /770002.webp$/)

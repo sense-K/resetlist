@@ -196,6 +196,21 @@ const catalog = (() => {
   }
   function renderInbox(entries) {
     const jobs = entries.map((entry) => ({ ...entry, label: decision(entry) })).filter((job) => job.label)
+    for (const [tab, name, key, icon] of [
+      ['servers', '서버', 'serverPending', 'server'],
+      ['currencies', '재화', 'currencyPending', 'gem'],
+    ]) {
+      const waiting = games.filter((g) => inventorySummary[g.id]?.[key])
+      if (!waiting.length) continue
+      const total = waiting.reduce((sum, g) => sum + inventorySummary[g.id][key], 0)
+      const game = waiting[0]
+      jobs.push({
+        id: 'inventory/' + tab, tab, icon, game,
+        name: name + ' 후보 ' + total + '건',
+        label: waiting.length === 1 ? game.nameKo : waiting.length + '개 게임에서 승인 대기 중',
+        multiple: waiting.length > 1,
+      })
+    }
     const count = entries.filter((e) => e.kind === 'error').length
     issues.hidden = failed || !count
     issues.textContent = '수집 오류 ' + count + '건 보기 ›'
@@ -211,7 +226,7 @@ const catalog = (() => {
     badge.textContent = jobs.length
     title.append(' ', badge)
     const current = decisions.querySelector('button:focus')?.dataset.key
-    const rows = jobs.map(({ id, name, game, label }) => {
+    const rows = jobs.map(({ id, name, game, label, tab, icon, multiple }) => {
       const b = document.createElement('button')
       b.dataset.key = id
       b.innerHTML =
@@ -220,8 +235,10 @@ const catalog = (() => {
         '</strong><small>' +
         esc(label) +
         '</small></span><span aria-hidden="true">확인하기</span>'
-      gameIcon(b.firstChild, game)
+      if (tab) b.firstChild.innerHTML = adminUI.ic(icon)
+      else gameIcon(b.firstChild, game)
       b.onclick = () => {
+        if (tab) return showSection(tab, { gameId: game.id, review: multiple ? 'games' : 'candidates' })
         listGames(id)
         el('catalog-back').focus()
       }
@@ -260,6 +277,7 @@ const catalog = (() => {
     ) {
       view('inbox')
       choice = ''
+      rememberGame('games', null)
       tasks.replaceChildren()
       el('catalog-details').replaceChildren()
       el('catalog-config').open = false
@@ -312,6 +330,7 @@ const catalog = (() => {
       : visible.length + (filter === 'all' ? '개 목록 · 승인 대기와 오류부터 표시' : '개 목록')
     el('catalog-config').hidden = !choice
     if (!choice) {
+      rememberGame('games', null)
       el('catalog-details').innerHTML =
         '<div class="catalog-empty"><p>' +
         (failed
@@ -328,6 +347,7 @@ const catalog = (() => {
     else render()
   }
   function pick(changed = true) {
+    rememberGame('games', choice.split('/')[0])
     const p = selected()
     if (changed) el('catalog-config').open = false
     el('catalog-url').value = p?.sources[0] || ''
@@ -343,6 +363,7 @@ const catalog = (() => {
     profiles = data || []
     failed = !!error
     listGames(focus, true)
+    if (el('section-games').classList.contains('active')) loadGameSummary()
     if (el('section-radar').classList.contains('active')) radar.render()
     if (profiles.some((p) => busyNow(p) || retrying(p))) {
       const pending = profiles.some((p) => busyNow(p) && (!retrying(p) || Date.parse(p.due) <= Date.now()))
@@ -351,7 +372,7 @@ const catalog = (() => {
   }
   function open(id) {
     listGames(id + '/character')
-    el('catalog-panel').scrollIntoView({ block: 'start' })
+    el('game-tabs').scrollIntoView({ block: 'start' })
   }
   const tips = (reason, enabled) => {
     if (reason === '출시 예정') return '출시 전에는 등록하지 않아요. 출시일 이후 다시 수집할 때 확인해요.'
@@ -398,7 +419,7 @@ const catalog = (() => {
         stalled(p)
           ? '수집기 연결 상태를 확인하세요. 계속 지연되면 중지 후 다시 요청하세요.'
           : p.request === 'preview' && p.kind === 'character'
-            ? '재화도 함께 요청했어요. 재화 수집 확인에서 진행 상황을 볼 수 있어요.'
+            ? '서버와 재화도 함께 요청했어요. 위 탭에서 각각 확인할 수 있어요.'
             : '완료되면 결과가 자동으로 표시돼요. 화면을 닫거나 다른 게임을 관리해도 괜찮아요.',
         button('pause', p.request === 'preview' ? '도감 탐색 중지' : '자동화 중지'),
       )
@@ -489,7 +510,7 @@ const catalog = (() => {
         button('resume', '자동 수집 재개', true),
       )
     return guide(
-      '캐릭터를 먼저 찾아보세요',
+      '캐릭터 자동 수집을 시작할까요?',
       '도감에서 찾은 이름과 이미지를 확인한 뒤 승인하면 자동 수집이 시작돼요.',
       button('preview', '캐릭터 찾기', true),
     )
@@ -623,7 +644,6 @@ const catalog = (() => {
       }
       <div class="catalog-row catalog-tools" ${deciding || (simple && review) ? 'hidden' : ''}>
         ${!busy && !game.isActive && !review && !choice.endsWith('/support') ? button('paste', '이름 붙여넣기') : ''}
-        ${!choice.endsWith('/support') ? button('currencies', '재화 수집 확인') : ''}
         ${!deciding ? button('manual', '캐릭터 직접 등록') : ''}
         ${!game.isActive ? button('radar', '신작 대시보드로') : ''}
       </div>
@@ -695,7 +715,7 @@ const catalog = (() => {
     const slug = el('new-game-slug')
     slug.placeholder = nameKo || nameEn ? address({ nameKo, nameEn }) : '자동 생성'
     el('catalog-submit').textContent = el('catalog-auto').checked
-      ? '비공개 등록 후 캐릭터·재화 찾기'
+      ? '비공개 등록 후 캐릭터·서버·재화 찾기'
       : '비공개 등록 후 직접 입력'
     el('catalog-create-error').textContent = ''
   }
@@ -871,7 +891,6 @@ const catalog = (() => {
     }
     if (action === 'pause' && p?.enabled && !confirm('자동 수집을 중지할까요? 기존 캐릭터는 유지돼요.'))
       return
-    if (action === 'currencies') return showSection('currencies', { gameId: g })
     if (action === 'radar') return showSection('radar')
     if (action === 'paste') {
       const dialog = el('catalog-paste')
@@ -989,5 +1008,8 @@ const catalog = (() => {
     const p = profiles.find((p) => p.game_id === id && p.kind === 'character')
     return p ? status(p) : '캐릭터 설정'
   }
-  return { home, open, create, pick, refresh, existing, showGame, editSuggestion, progress }
+  function refreshInbox() {
+    if (panel.dataset.view === 'inbox') listGames()
+  }
+  return { home, open, create, pick, refresh, refreshInbox, existing, showGame, editSuggestion, progress }
 })()

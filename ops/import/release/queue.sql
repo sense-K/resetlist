@@ -249,6 +249,11 @@ begin
    exception when others then
      raise warning 'Currency lookup deferred (%)',sqlstate;
    end;
+   begin
+     if to_regprocedure('rl.inventory_tick(text)') is not null then perform rl.inventory_tick('server'); end if;
+   exception when others then
+     raise warning 'Server lookup deferred (%)',sqlstate;
+   end;
  end if;
  if cfg.request_id is not null then
    select status_code,content,timed_out,error_msg into reply from net._http_response where id=cfg.request_id;
