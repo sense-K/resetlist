@@ -1,3 +1,4 @@
+import { reliableRead } from './registration-retry.mjs'
 import { target, silver } from './registration-target.mjs'
 import pg from 'pg'
 import { createHash } from 'node:crypto'
@@ -188,7 +189,8 @@ async function main() {
   } else {
     ensure(process.argv[2] === 'register', 'Mode')
     stage = 'Register ' + target.source
-    const p = await register(db, call, manifest, report)
+    const live = silver ? reliableRead(call, report, manifest) : call
+    const p = await register(db, live, manifest, report)
     stage = 'Verify schedule'
     const state = await one(
       `select s.enabled and s.approved_slug=g.slug and s.approved_sources=s.sources and s.request is null and s.failures=0 as ready,
@@ -199,7 +201,7 @@ async function main() {
     const body = p.payload
     let res
     for (let i = 0; i < 10; i++) {
-      res = await call(body)
+      res = await live(body)
       if (!res.pending) break
       body.state = res.pending
     }
