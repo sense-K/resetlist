@@ -624,6 +624,7 @@ test('admin browser: radar → draft → preview → approve → publish → dir
         await page.locator('.catalog-game').getByText(/원신/).waitFor()
         await page.selectOption('#managed-game', '')
         await inbox.getByText('서버 후보 1건').click()
+        await page.locator('#server-summary').getByText('서비스 지역 참고 1건').waitFor()
         await page.click('#server-pane [data-act=candidate]')
         await page.click('#server-drawer .primary')
         assert.equal(await page.locator('#server-form input:invalid').count(), 1)

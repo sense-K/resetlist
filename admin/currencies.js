@@ -17,6 +17,13 @@ function inventoryManager(sectionName, prefix, noun) {
     failed: '수집 실패',
   }
   const kinds = { currency: '재화', paid: '유료 재화', free: '무료 재화', ticket: '티켓' }
+  const issues = {
+    unavailable: '출처 일부에 연결하지 못했어요.',
+    missing: '이 게임과 일치하는 자료를 찾지 못했어요.',
+    title: '페이지의 게임명이 일치하지 않아요.',
+    format: '출처의 자료 형식이 달라졌어요.',
+    response: '수집기 응답을 확인하지 못했어요.',
+  }
   const pending = (g) => ['queued', 'running'].includes(g.state)
   const button = (act, text, primary = false) =>
     `<button class="btn ${primary ? 'primary' : ''}" data-act="${act}">${text}</button>`
@@ -153,16 +160,18 @@ function inventoryManager(sectionName, prefix, noun) {
         : game.state === 'idle'
           ? `아직 ${noun} 정보를 찾지 않았어요.`
           : game.state === 'failed'
-            ? '다음 재시도 ' + stamp(game.due)
+            ? (issues[game.issue] || '') + ' 다음 재시도 ' + stamp(game.due)
             : game.state === 'empty'
               ? '새 후보를 찾지 못했어요. 내일 다시 확인해요.'
               : '최근 확인 ' + stamp(game.checked)
+    const regionsOnly =
+      isServer && data.candidates.length && data.candidates.every((c) => c.kind === 'edition')
     const summary = el('summary')
     summary.hidden = false
     summary.innerHTML =
       ic('spark') +
-      `<div><strong>${game.pending ? '승인 대기 ' + game.pending + '건' : labels[game.state]}</strong>
-     <small>${game.pending && !busy && game.state === 'done' ? '승인 후 판매글 등록 화면에 표시돼요.' : info}</small></div>
+      `<div><strong>${game.pending ? (regionsOnly ? '서비스 지역 참고 ' : '승인 대기 ') + game.pending + '건' : labels[game.state]}</strong>
+     <small>${game.pending && !busy && game.state === 'done' ? (regionsOnly ? '게임에서 선택할 수 있는 서버인지 확인한 뒤 등록하세요.' : '승인 후 판매글 등록 화면에 표시돼요.') : info}</small></div>
      ${game.pending ? button('review', '후보 검토', true) : busy ? button('reload', '새로고침') : button('retry', game.state === 'idle' ? noun + ' 수집' : '다시 수집')}`
     draw()
     schedule()

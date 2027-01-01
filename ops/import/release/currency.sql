@@ -5,6 +5,7 @@ create table if not exists rl.inventory_jobs (
  checked timestamptz, attempts int not null default 0, found_count int,
  candidates jsonb not null default '{}', dismissed text[] not null default '{}'
 );
+alter table rl.inventory_jobs add column if not exists issue text;
 revoke all on rl.inventory_jobs from public,anon,authenticated;
 
 -- Existing games receive one server lookup on rollout. Currency remains opt-in.
@@ -19,7 +20,7 @@ begin
  if tg_table_name='Game' then
    -- A changed identity invalidates even an in-flight response.
    update rl.inventory_jobs set due=now(), request_id=null,sent=null,checked=null,
-     attempts=0,found_count=null,candidates='{}',dismissed='{}' where game_id=new.id;
+     attempts=0,issue=null,found_count=null,candidates='{}',dismissed='{}' where game_id=new.id;
  else
    insert into rl.inventory_jobs(game_id,resource) values(new.game_id,'server'),(new.game_id,'currency')
    on conflict(game_id,resource) do update set due=now(),attempts=0 where rl.inventory_jobs.request_id is null;
@@ -48,6 +49,8 @@ set search_path=pg_catalog as $$
  when v in ('eu','europe','유럽','유럽서버') then '유럽'
  when v in ('na','america','americas','northamerica','북미','아메리카','미주') then '아메리카'
  when v in ('sea','southeastasia','동남아','동남아시아') then '동남아시아'
+ when v in ('apac','아시아태평양') then '아시아태평양'
+ when v in ('tw','taiwan','대만') then '대만'
  when v in ('darkcacao','다크카카오','다크카카오쿠키') then '다크카카오'
  when v in ('americaeurope','americaseurope','아메리카유럽','유럽아메리카') then '아메리카유럽'
  when v in ('twhkmo','twhkmacao','대만홍콩마카오') then '대만홍콩마카오'
@@ -55,7 +58,7 @@ set search_path=pg_catalog as $$
 $$;
 revoke all on function rl.server_key(text) from public,anon,authenticated;
 create or replace function rl.inventory_tick(target text) returns void language plpgsql set search_path=pg_catalog as $$
-declare j rl.inventory_jobs; reply record; req bigint; info jsonb; seen text[]:='{}'; rows0 jsonb; item jsonb; k text; n text;
+declare j rl.inventory_jobs; reply record; req bigint; info jsonb; problem text; seen text[]:='{}'; rows0 jsonb; item jsonb; k text; n text;
 begin
  select * into j from rl.inventory_jobs where resource=target and due<=now() order by due,game_id limit 1 for update skip locked;
  if not found then return; end if;
@@ -78,6 +81,7 @@ begin
  begin
    if reply.status_code=200 and octet_length(reply.content)<65536 then
      rows0:=reply.content::jsonb->'candidates';
+     problem:=reply.content::jsonb->>'issue';
    end if;
  exception when invalid_text_representation then rows0:=null;
  end;
@@ -92,6 +96,8 @@ begin
          or length(item->>'source')>2048 or n ~* '(선택|테스트|종료|점검|베타|^통합$|^전체$|^test$)'
          or exists(select from public."Server" s where s."gameId"=j.game_id and (rl.server_key(s."nameKo")=k
            or (s."nameKo"<>'통합' and rl.server_key(s."nameEn")=k))) then continue; end if;
+       -- A reset clock cannot replace an earlier, explicit server listing.
+       if item->>'kind'='edition' and j.candidates->k->>'kind' <> 'edition' then continue; end if;
        seen:=array_append(seen,k);
        j.candidates:=j.candidates || jsonb_build_object(k,jsonb_build_object('key',k,'nameKo',n,
           'kind',item->>'kind','source',item->>'source'));
@@ -110,11 +116,12 @@ begin
      j.candidates:=j.candidates || jsonb_build_object(k,jsonb_build_object('key',k,'nameKo',n,'kind',item->>'kind',
        'source',item->>'source','ratePerUnit',(item->>'ratePerUnit')::int,'imageUrl',item->>'imageUrl'));
    end loop;
-   update rl.inventory_jobs set request_id=null,sent=null,checked=now(),attempts=0,candidates=j.candidates,
+   update rl.inventory_jobs set request_id=null,sent=null,checked=now(),attempts=0,issue=null,candidates=j.candidates,
      found_count=jsonb_array_length(rows0),due=now()+case when jsonb_array_length(rows0)=0 then interval '1 day' else interval '7 days' end
      where game_id=j.game_id and resource=target;
  else
    update rl.inventory_jobs set request_id=null,sent=null,checked=now(),attempts=attempts+1,
+     issue=case when problem in ('title','unavailable','format','missing') then problem else 'response' end,
      due=now()+case when attempts=0 then interval '30 minutes' when attempts=1 then interval '6 hours' else interval '1 day' end
      where game_id=j.game_id and resource=target;
  end if;
@@ -225,7 +232,7 @@ begin
    end if;
  end if;
  select coalesce(jsonb_agg(to_jsonb(t) order by t."nameKo",t.id),'[]') into games from (
-   select a.id,a."nameKo",a."nameEn",a.slug,a."isActive",a."imageUrl",j.checked,j.due,
+   select a.id,a."nameKo",a."nameEn",a.slug,a."isActive",a."imageUrl",j.checked,j.due,j.issue,
     case when target='server' then (select count(*) from public."Server" s where s."gameId"=a.id)
       else (select count(*) from public."Currency" c where c."gameId"=a.id) end as registered,
     (select count(*) from jsonb_object_keys(j.candidates)) as pending,

@@ -179,6 +179,7 @@ export async function pageSources(game, read, purpose = 'roster') {
   const server = purpose === 'server'
   const choices = []
   const names = [game.nameKo, game.nameEn].map(normalize).filter((v) => v.length > 1)
+  const inventory = currency || server
   let english = game.nameEn
   function official(candidate, store = false) {
     if (!candidate) return false
@@ -193,18 +194,22 @@ export async function pageSources(game, read, purpose = 'roster') {
     }
   }
   try {
-    const data = JSON.parse(
-      await read('https://raw.githubusercontent.com/sysilion/subculture-timeline/HEAD/data/games.json'),
-    )
-    const g = data.games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
+    const g =
+      inventory && Object.hasOwn(game, 'calendarRecord')
+        ? game.calendarRecord
+        : JSON.parse(
+            await read('https://raw.githubusercontent.com/sysilion/subculture-timeline/HEAD/data/games.json'),
+          ).games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
     if (g) {
-      english = g.nameEn || ((currency || server) && g.fullName?.match(/\(([a-zA-Z].+)\)$/)?.[1]) || english
+      if (!inventory || !game.calendarRecord) english = g.nameEn || english
       for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
         if (official(candidate)) break
       }
     }
   } catch {}
-  if (!choices.length || currency) {
+  if (inventory && !choices.length && game.official) official(game.official, true)
+
+  if (!choices.length || currency || (inventory && !/[a-z]/i.test(english))) {
     // Store metadata is a hint only. Recheck the name on both the store and the linked site.
     try {
       const id = game.slug?.match(/^steam-(\d+)$/)?.[1]
@@ -222,12 +227,21 @@ export async function pageSources(game, read, purpose = 'roster') {
           ),
         )
         const matches = apps.results.filter(
-          (a) => a.genreIds?.includes('6014') && names.includes(normalize(a.trackName)),
+          (a) => a.genreIds?.map(String).includes('6014') && names.includes(normalize(a.trackName)),
         )
-        const app = matches[0]
+        const app = !inventory || matches.length === 1 ? matches[0] : undefined
         if (app && !choices.length) official(app.sellerUrl, true)
         if (currency && matches.length === 1 && Number.isSafeInteger(app.trackId))
           choices.push({ label: '앱스토어', url: 'https://apps.apple.com/kr/app/id' + app.trackId })
+        // A Korean-only registration can use the same App Store ID to get its
+        // English title. Do not join different games merely by similar names.
+        if (inventory && app && Number.isSafeInteger(app.trackId) && !/[a-z]/i.test(english)) {
+          const us = JSON.parse(await read('https://itunes.apple.com/lookup?country=us&id=' + app.trackId))
+          const same = us.results.filter(
+            (x) => x.trackId === app.trackId && x.bundleId && x.bundleId === app.bundleId,
+          )
+          if (same.length === 1 && typeof same[0].trackName === 'string') english = same[0].trackName
+        }
       }
     } catch {}
   }
@@ -258,8 +272,8 @@ export async function pageSources(game, read, purpose = 'roster') {
   if (server) {
     if (/^[a-z][a-z0-9-]{2,57}$/.test(slug))
       choices.push({ label: '위키', url: 'https://' + slug + '.fandom.com/wiki/Servers' })
-    for (const choice of choices) choice.english = english
   }
+  if (inventory) for (const choice of choices) choice.english = english
   return choices
 }
 export async function findPages(game, read = readText) {

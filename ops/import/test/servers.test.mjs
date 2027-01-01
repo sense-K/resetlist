@@ -134,11 +134,15 @@ test('all-game server sweep, preview, approval, aliases, permissions, historical
     await db.exec("select rl.inventory_tick('server')")
     return (await one('select request_id from rl.server_jobs where game_id=$1', [g])).request_id
   }
-  await reply(await start(), { error: 'failed' })
+  await reply(await start(), { candidates: [{ ...candidates[2], kind: 'edition' }] })
+  assert.equal((await server(g)).candidates[0].kind, 'wiki')
+  await reply(await start(), { error: 'failed', issue: 'unavailable' })
+  assert.equal((await state(g)).issue, 'unavailable')
   assert.equal((await state(g)).state, 'failed')
   assert.equal((await state(g)).pending, 1)
   await reply(await start(), { candidates })
   assert.equal((await state(g)).pending, 1)
+  assert.equal((await state(g)).issue, null)
   const stale = await start()
   await db.query('update "Game" set slug=$1 where id=$2', ['updated', g])
   await reply(stale, { candidates })

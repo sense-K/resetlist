@@ -1,3 +1,4 @@
+import { inventoryReader, inventoryIdentity, regionHints, serverGuides } from './inventory-sources.mjs'
 import { pool, publicUrl } from './net.mjs'
 import { attr, label, matchedPage, normalize, pageSources, readText } from './roster-web.mjs'
 import { isSilverPalace } from './silver-palace.mjs'
@@ -21,6 +22,8 @@ for (const [name, keys] of Object.entries({
   중국: ['cn', 'china'],
   글로벌: ['global'],
   아시아: ['asia'],
+  '아시아·태평양': ['apac'],
+  대만: ['taiwan', 'tw'],
   유럽: ['eu', 'europe'],
   아메리카: ['america', 'americas', 'north america', 'na', '북미'],
   '대만·홍콩·마카오': ['tw hk mo', 'tw hk macao', 'hmt', 'tw hk mc'],
@@ -210,7 +213,8 @@ async function known(game, read, add) {
     })
   }
 }
-export async function findServers(game, read = readText) {
+export async function findServers(game, fetchText = readText) {
+  const { read, counts, finish } = inventoryReader(fetchText)
   const rows = new Map()
   let reached = false
   function add(name, source, kind) {
@@ -223,8 +227,15 @@ export async function findServers(game, read = readText) {
   try {
     await known(game, read, add)
   } catch {}
+  let identity
+  if (!rows.size) {
+    identity = await inventoryIdentity(game, read)
+    game = identity.game
+  }
   if (!rows.size || [...rows.values()].some((x) => ['edition', 'guide'].includes(x.kind))) {
     const choices = await pageSources(game, read, 'server')
+    if (identity && choices[0]?.english && choices[0].english !== game.nameEn)
+      identity = await inventoryIdentity({ ...game, nameEn: choices[0].english }, read)
     if (game.slug === 'cookie-run')
       choices.unshift({
         label: '위키',
@@ -236,7 +247,10 @@ export async function findServers(game, read = readText) {
       async (page) => {
         try {
           const found = fromPage(await read(page.url), game, page, add)
-          if (!found) return
+          if (!found) {
+            counts.unmatched++
+            return
+          }
           reached = true
           if (found.next) fromPage(await read(found.next), game, { ...page, url: found.next }, add)
         } catch {}
@@ -244,6 +258,14 @@ export async function findServers(game, read = readText) {
       4,
     )
   }
-  if (!reached && !rows.size) throw Error('서버 출처 조회 실패')
-  return { candidates: [...rows.values()] }
+  if (!rows.size && identity) {
+    try {
+      await serverGuides(identity, read, add)
+    } catch {}
+    if (!rows.size)
+      try {
+        await regionHints(identity, read, add)
+      } catch {}
+  }
+  return finish('서버', rows, reached)
 }

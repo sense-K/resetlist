@@ -1,3 +1,4 @@
+import { inventoryReader, inventoryIdentity, sharedRewards } from './inventory-sources.mjs'
 import { isPromilia } from './promilia.mjs'
 import { isSilverPalace } from './silver-palace.mjs'
 import { download, pool, publicUrl } from './net.mjs'
@@ -73,14 +74,21 @@ const ticket = /(?:뽑기권|소환권|모집권|허가증|티켓|모집 쿠폰|
 const currency =
   /(?:보석|다이아|크리스탈|쥬얼|주얼|젬|루비|원석|성옥|석영|청휘석|월광석|수정|하늘석|휘석|스타더스트|별의 소리|폴리크롬|합성옥|순오리지늄)$/
 const reject = /패키지|한정팩|세트|월정액|패스|보너스|첫 구매|할인|충전|구매|무료 지급|확률|\d+연|\d+회/
+// Keep promotional bundles out. Only a typed ticket record may include a draw count.
+const excluded = (name, kind) =>
+  reject.test(name) &&
+  !(
+    kind === 'ticket' &&
+    /^(?:1회 모집 티켓|10회 모집 티켓|1회 뽑기권|추출 10회 티켓|헤드헌팅 10회 허가증)$/.test(name)
+  )
 function fromPage(html, item, game, add) {
-  const { nodes, matched } = matchedPage(html, game)
+  const { nodes, matched } = matchedPage(html, { ...game, nameEn: item.english || game.nameEn })
   if (!matched) return null
   const links = new Set()
   function propose(value, img, kind) {
     if (typeof value !== 'string') return
     let name = value.trim()
-    if (reject.test(name)) return
+    if (excluded(name, kind)) return
     const amount = /(?:\s*[x×X]?\s*[\d,]+\s*개?\s*)$/
     const sized = amount.test(name) || /^[\d,]+개\s+/.test(name)
     name = name
@@ -146,11 +154,12 @@ function fromPage(html, item, game, add) {
   }
   return [...links]
 }
-export async function findCurrencies(game, checkImage, read = readSource) {
+export async function findCurrencies(game, checkImage, fetchText = readSource) {
+  const { read, counts, finish } = inventoryReader(fetchText)
   const rows = new Map()
   let reached = false
   function add(nameKo, imageUrl, source, ratePerUnit, kind = 'currency') {
-    if (!korean(nameKo) || reject.test(nameKo) || nameKo.length > 30 || rows.size >= 12) return
+    if (!korean(nameKo) || excluded(nameKo, kind) || nameKo.length > 30 || rows.size >= 12) return
     const key = normalize(nameKo)
     const old = rows.get(key)
     if (old && (old.imageUrl || !imageUrl || old.ratePerUnit)) return
@@ -194,13 +203,25 @@ export async function findCurrencies(game, checkImage, read = readSource) {
     } catch {}
   })
   if (!rows.size) {
+    const identity = await inventoryIdentity(game, read)
+    game = identity.game
+    await sharedRewards(identity, read, add, counts)
+  }
+  if (!rows.size) {
     const choices = await pageSources(game, read, 'currency')
+    if (choices[0]?.english && choices[0].english !== game.nameEn) {
+      const translated = await inventoryIdentity({ ...game, nameEn: choices[0].english }, read)
+      await sharedRewards(translated, read, add, counts)
+    }
     await pool(
       choices,
       async (item) => {
         try {
           const links = fromPage(await read(item.url, 3200000), item, game, add)
-          if (!links) return
+          if (!links) {
+            counts.unmatched++
+            return
+          }
           reached = true
           if (links.length) fromPage(await read(links[0]), { ...item, url: links[0] }, game, add)
         } catch {}
@@ -208,9 +229,9 @@ export async function findCurrencies(game, checkImage, read = readSource) {
       4,
     )
   }
-  if (!rows.size && !reached) throw Error('재화 출처 조회 실패')
-  const candidates = await pool(
-    [...rows.values()],
+  const result = finish('재화', rows, reached)
+  result.candidates = await pool(
+    result.candidates,
     async (x) => {
       if (x.imageUrl) {
         try {
@@ -221,5 +242,5 @@ export async function findCurrencies(game, checkImage, read = readSource) {
     },
     4,
   )
-  return { candidates }
+  return result
 }
