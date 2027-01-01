@@ -173,3 +173,80 @@ test('Silver Palace: recognize the radar title and merge playable IDs, not costu
     /실버 팰리스 .*조회 실패/,
   )
 })
+
+test('Stella Sora handles either spelling and a generated slug through preview and scheduled sync', async () => {
+  const character = (Id) => ({
+    Id,
+    Visible: true,
+    Available: true,
+    Name: 'Character.' + Id + '.1',
+    Grade: 2,
+    DefaultSkinId: Id * 100 + 1,
+  })
+  const tables = {
+    'KR/bin/Character.json': {
+      103: character(103),
+      107: character(107),
+      108: character(108),
+      109: { ...character(109), DefaultSkinId: 10301 },
+      110: character(110),
+      998: { ...character(998), Visible: false },
+      999: { ...character(999), Available: false },
+    },
+    'KR/language/ko_KR/Character.json': {
+      'Character.103.1': '코하쿠',
+      'Character.107.1': '틸리아',
+      'Character.108.1': '카시미라',
+      'Character.109.1': '테스트',
+      'Character.110.1': '피렌',
+    },
+    'KR/bin/Gacha.json': {
+      1: { StartTime: '2099-01-01T00:00:00Z', ATypeUpPkg: 2 },
+      2: { StartTime: '2025-10-20T04:00:00+08:00', BTypePkg: 1 },
+    },
+    'KR/bin/GachaPkg.json': [
+      { PkgId: 2, GoodsId: 103, Weight: 100 },
+      { PkgId: 1, GoodsId: 103, Weight: 100 },
+      { PkgId: 2, GoodsId: 107, Weight: 100 },
+      { PkgId: 1, GoodsId: 108, Weight: 0 },
+      { PkgId: 1, GoodsId: 109, Weight: 100 },
+    ].reduce((out, row, i) => ({ ...out, [i]: row }), {}),
+  }
+  const readText = async (url) => JSON.stringify(tables[url.split('/HEAD/')[1]])
+  const g = { slug: 'game-6vih8c', kind: 'character', nameKo: '스텔라소라', nameEn: '스텔라소라' }
+  const preview = await collect(g, [], [], true, { readText })
+  assert.deepEqual(
+    await collect({ ...g, nameKo: '스텔라 소라', nameEn: '' }, [], [], false, { readText }),
+    preview,
+  )
+  assert.equal(preview.rows.length, 5)
+  const p = await plan({ game: g, existing: [], ...preview, read: async () => Buffer.from('ok') })
+  assert.deepEqual(
+    p.changes.map((x) => x.name),
+    ['코하쿠'],
+  )
+  assert.match(p.changes[0].fields.imageUrl, /head_10301_L.webp$/)
+  assert.deepEqual(Object.fromEntries(p.held.map((x) => [x.name, x.reason])), {
+    틸리아: '출시 예정',
+    카시미라: '모집 일정 미확인',
+    테스트: '캐릭터와 초상 번호 불일치',
+    피렌: '모집 일정 미확인',
+  })
+  await assert.rejects(collect(g, [], [], true, { readText: async () => '{}' }), /대조 실패/)
+})
+
+test('generic Korean-only roster search resolves spacing and keeps the approved English page usable', async () => {
+  const g = { slug: 'game-12', nameKo: '별의여행', nameEn: '별의여행', kind: 'character' }
+  const url = 'https://test-star.fandom.com/ko/wiki/캐릭터'
+  const readText = async (u) => {
+    if (u.endsWith('/lib/games.ts'))
+      return JSON.stringify([{ id: 'star', name: { ko: '별의 여행', en: 'Test Star' } }], null, 2)
+    if (u === url) return cards.replace('별의 여행', 'Test Star')
+    throw Error('HTTP 404')
+  }
+  const first = await collect(g, [], [], true, { readText })
+  assert.equal(first.source, url)
+  assert.equal(first.rows.length, 3)
+  assert.deepEqual((await collect(g, [], [first.source], false, { readText })).rows, first.rows)
+  assert.equal(g.nameKo, '별의여행')
+})

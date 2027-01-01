@@ -1,3 +1,5 @@
+import { isStellaSora, stellaSora } from './stella-sora.mjs'
+import { inventoryIdentity } from './inventory-sources.mjs'
 import { isSilverPalace, silverPalace } from './silver-palace.mjs'
 import { findPages, parseRoster, evidence, resolveImage, readText, normalize } from './roster-web.mjs'
 import { isPromilia, promilia } from './promilia.mjs'
@@ -100,7 +102,7 @@ const extra = {
   },
   'cookie-run': cookies,
 }
-export const supported = [...adapters, ...Object.keys(extra), 'azurpromilia', 'silverpalace']
+export const supported = [...adapters, ...Object.keys(extra), 'azurpromilia', 'silverpalace', 'stellasora']
 
 export function cookiePage(p) {
   const text = p.revisions?.[0]?.slots?.main?.content || ''
@@ -280,6 +282,7 @@ export async function discover(game, env = process.env) {
 }
 export async function collect(game, existing, sources = [], preview = false, options = {}) {
   const slug = game.kind === 'support' ? 'umamusume-support' : game.slug
+  if (!sources.length && game.kind !== 'support' && isStellaSora(game)) return stellaSora(options.readText)
   if (!sources.length && game.kind !== 'support' && isSilverPalace(game))
     return silverPalace(options.readText)
   if (!sources.length && game.kind !== 'support' && isPromilia(game)) return promilia(options.readText)
@@ -292,6 +295,14 @@ export async function collect(game, existing, sources = [], preview = false, opt
   }
   if (!sources.length && !preview) throw Error('도감 미리보기가 필요해요')
   const read = options.readText || readText
+  // Korean-only registrations store the same title in both name fields.
+  // Resolve its canonical spelling for remote search only, never rename the game.
+  const resolveTitle = async () => {
+    const { game: enriched, entry } = await inventoryIdentity(game, read)
+    return { ...enriched, nameKo: entry?.name.ko || game.nameKo }
+  }
+  const localTitle = !game.nameEn || normalize(game.nameEn) === normalize(game.nameKo)
+  if (!sources.length && localTitle) game = await resolveTitle()
   const usable = (rows) =>
     rows.some((c) => typeof c.nameKo === 'string' && /[가-힣]/.test(c.nameKo) && c.imageUrl) &&
     (existing.length < 20 || rows.length >= existing.length * 0.7)
@@ -308,7 +319,9 @@ export async function collect(game, existing, sources = [], preview = false, opt
       const text = await read(source, 8e6)
       const html = text.trimStart().startsWith('<')
       if (html && text.length > 1600000) continue
-      const rows = html ? parseRoster(text, source, game).rows : feed(JSON.parse(text), source)
+      let rows = html ? parseRoster(text, source, game).rows : feed(JSON.parse(text), source)
+      if (html && sources.length && !rows.length && localTitle)
+        rows = parseRoster(text, source, await resolveTitle()).rows
       if (usable(rows))
         return {
           rows,

@@ -14,6 +14,7 @@ const catalog = (() => {
     version = 0
   const origins = new Map(
     Object.entries({
+      stellasora: '스텔라 소라 · 한국어 이름, 모집 일정과 기본 초상 대조',
       silverpalace: '실버 팰리스 · 출시 명단, 한국어 도감, 플레이 가능 캐릭터 대조',
       azurpromilia: '아주르 프로밀리아 · 게임 내 캐릭터 번호로 대조',
       nikke: 'JamesSleep/nikke-tier · Mi2O-nikke/Nikke-db',
@@ -74,7 +75,10 @@ const catalog = (() => {
     storage: '수집 결과를 저장하지 못했어요.',
     unknown: '수집을 끝내지 못했어요.',
   }
-  const diagnostic = (p) => diagnostics[p.result.recovery?.reason] || diagnostics.unknown
+  const diagnostic = (p) =>
+    p.result.error?.includes('한국어 이름과 이미지가 있는 목록을 못 찾았어요')
+      ? '한국어 이름과 이미지가 함께 있는 캐릭터 목록을 찾지 못했어요.'
+      : diagnostics[p.result.recovery?.reason] || diagnostics.unknown
   const busyNow = (p) => !!p?.request || Date.parse(p?.lease_until) > Date.now()
   const category = (p) => {
     if (!p) return 'off'

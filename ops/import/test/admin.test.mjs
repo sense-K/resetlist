@@ -381,6 +381,12 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     )
     await page.evaluate(() => catalog.refresh())
     assert.match(await guide.innerText(), /도감 형식/)
+    await db.exec(
+      `update "CharacterSync" set result='{"recovery":{"state":"inspect","reason":"source"},"error":"공식 사이트·위키·공략에서 한국어 이름과 이미지가 있는 목록을 못 찾았어요."}' where game_id='umamusume' and kind='character'`,
+    )
+    await page.evaluate(() => catalog.refresh())
+    await page.locator('[data-action=report]').click()
+    assert.match(await page.evaluate(() => window.testReport), /한국어 이름과 이미지가 함께 있는 캐릭터 목록/)
     await filter('all').click()
     await list.filter({ hasText: '니케' }).click()
     assert.match(await guide.innerText(), /3건/)

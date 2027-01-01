@@ -195,19 +195,19 @@ export async function pageSources(game, read, purpose = 'roster') {
   }
   try {
     const g =
-      inventory && Object.hasOwn(game, 'calendarRecord')
+      Object.hasOwn(game, 'calendarRecord')
         ? game.calendarRecord
         : JSON.parse(
             await read('https://raw.githubusercontent.com/sysilion/subculture-timeline/HEAD/data/games.json'),
           ).games.find((g) => [g.name, g.nameKo, g.nameEn].some((n) => names.includes(normalize(n))))
     if (g) {
-      if (!inventory || !game.calendarRecord) english = g.nameEn || english
+      if (!game.calendarRecord) english = g.nameEn || english
       for (const candidate of [g.iconUrl, ...(g.entries || []).map((x) => x.link)]) {
         if (official(candidate)) break
       }
     }
   } catch {}
-  if (inventory && !choices.length && game.official) official(game.official, true)
+  if (!choices.length && game.official) official(game.official, true)
 
   if (!choices.length || currency || (inventory && !/[a-z]/i.test(english))) {
     // Store metadata is a hint only. Recheck the name on both the store and the linked site.
