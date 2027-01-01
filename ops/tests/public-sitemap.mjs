@@ -29,6 +29,7 @@ test('Only published trade URLs are discoverable, including games with no guide'
   assert.equal((await page()).status, 404)
   assert.doesNotMatch(await (await sitemap()).text(), /azurpromilia/)
   azur.isActive = true
+  azur.imageUrl = 'https://is1-ssl.mzstatic.com/azur.jpg'
   const xml = await (await sitemap()).text()
   assert.match(xml, /\/trade\/azurpromilia\/<\/loc>/)
   assert.doesNotMatch(xml, /bad&|\/game\/azurpromilia|\/trade\/epicseven\//)
@@ -48,6 +49,9 @@ test('Only published trade URLs are discoverable, including games with no guide'
   assert.match(html, /class="seo-intro".*난향자.*아주르 돌계/)
   assert.match(html, /name="keywords" content=".*아주르 리세계, 아주르 돌계/)
   const structured = JSON.parse(html.match(/ld[+]json">(.+?)<[/]script>/)[1])
+  assert.equal(structured.image, azur.imageUrl)
+  assert.ok(html.includes(`property="og:image" content="${azur.imageUrl}"`))
+  assert.ok(html.includes(`<img src="${azur.imageUrl}"`))
   assert.equal(structured['@type'], 'CollectionPage')
   assert.equal(structured.breadcrumb.itemListElement[1].item, structured.url)
   azur.nameKo = '</script><script>alert(1)</script>'

@@ -29,7 +29,9 @@ export async function onRequest({ params, env, request }) {
   const title = escape(heading + ' | 리세리스트')
   const desc = escape(description)
   const url = `https://resetlist.kr/trade/${slug}/`
+  const icon = /^https:\/\/[^\s"<>]+$/.test(game.imageUrl) ? game.imageUrl : ''
   const schema = JSON.stringify({
+    ...(icon ? { image: icon } : {}),
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: heading, description, url,
@@ -75,7 +77,8 @@ export async function onRequest({ params, env, request }) {
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${desc}">
   <meta property="og:site_name" content="리세리스트">
-  <meta name="twitter:card" content="summary_large_image">
+  ${icon ? `<meta property="og:image" content="${escape(icon)}"><meta name="twitter:image" content="${escape(icon)}">` : ''}
+  <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="${title}">
   <meta name="twitter:description" content="${desc}">
   <link rel="stylesheet" href="/css/style.css">
@@ -91,7 +94,7 @@ export async function onRequest({ params, env, request }) {
     </aside>
     <div class="content-area">
       <div class="content-header">
-        <h1 class="content-title" id="game-page-title">${escape(heading)}</h1>
+        <h1 class="content-title" id="game-page-title">${icon ? `<img src="${escape(icon)}" alt="" width="26" height="26" style="border-radius:6px"> ` : ''}${escape(heading)}</h1>
         <a href="/trade/register/" class="btn btn-primary" style="font-size:13px;padding:7px 16px;white-space:nowrap;flex-shrink:0;">판매 등록하기 ↗</a>
       </div>
       <div class="char-filter-bar">

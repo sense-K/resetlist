@@ -283,8 +283,10 @@ const catalog = (() => {
         .trim()
     const nameKo = clean(x.nameKo)
     const nameEn = clean(x.nameEn) || nameKo
-    const imageUrl =
-      /^https:\/\/[^\s<>"']{1,1016}$/i.test(x.icon) && !/\.ico($|\?)/i.test(x.icon) ? x.icon : ''
+    // Other radar images are website assets, often a favicon. Let the store worker resolve them.
+    const imageUrl = /^https:\/\/is[1-9](?:-ssl)?\.mzstatic\.com\/[A-Za-z0-9_/.~+=-]{1,970}$/.test(x.icon)
+      ? x.icon
+      : ''
     return { nameKo, nameEn, imageUrl, emoji: '🎮', slug: address({ ...x, nameKo, nameEn }) }
   }
   async function showGame(id) {
