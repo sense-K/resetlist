@@ -62,3 +62,35 @@ jobs:
             --project-name="$PROJECT" \
             --branch=main \
             --commit-dirty=true
+
+      - name: Verify the deployed domain and all three admin assets
+        timeout-minutes: 3
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          import { setTimeout as wait } from 'node:timers/promises'
+          const files = [
+            ['admin/', 'id="catalog-paste"', 'id="radar-drafts"', 'id="catalog-submit"'],
+            ['admin/radar.js','비공개 등록 + 캐릭터 찾기','catalog.editSuggestion'],
+            ['admin/catalog.js','catalog-add-names','rl_catalog_create','이름 붙여넣기'],
+          ]
+          for (let i=0; i<12; i++) {
+            const results = await Promise.all(files.map(async ([path,...markers]) => {
+              const source = readFileSync(path.endsWith('/') ? path+'index.html' : path,'utf8')
+              if (!markers.every(x=>source.includes(x))) throw Error('Build check: '+path)
+              try {
+                const response = await fetch('https://resetlist.kr/'+path, {signal:AbortSignal.timeout(7000),redirect:'follow',headers:{'Cache-Control':'no-cache'}})
+                const content = await response.text()
+                const present = response.ok && new URL(response.url).hostname === 'resetlist.kr' && markers.every(x=>content.includes(x))
+                const exact = content === source
+                return {path,status:response.status,present,exact}
+              } catch(e) { return {path,present:false,status:e.name} }
+            }))
+            if (results.every(x=>x.present)) {
+              console.log('::notice::resetlist.kr '+results.map(r=>r.path+' HTTP '+r.status+' '+(r.exact?'exact':'markers')).join(', '))
+              process.exit(0)
+            }
+            if (i===11) throw Error(JSON.stringify(results))
+            await wait(4500)
+          }
+          JS
