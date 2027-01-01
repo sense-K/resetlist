@@ -95,7 +95,7 @@ const catalog = (() => {
   const status = (p) => {
     if (!p) return '미설정'
     if (stalled(p)) return '실행 지연'
-    if (retrying(p)) return '자동 복구 중'
+    if (retrying(p)) return p.result.recovery.reason === 'source' ? '재탐색 예정' : '자동 복구 중'
     if (busyNow(p)) return Date.parse(p.lease_until) > Date.now() ? '처리 중' : '대기 중'
     if (category(p) === 'error') return '점검 필요'
     if (category(p) === 'ok' && p.result.recovered) return '복구 완료'
@@ -209,7 +209,10 @@ const catalog = (() => {
       const total = waiting.reduce((sum, g) => sum + inventorySummary[g.id][key], 0)
       const game = waiting[0]
       jobs.push({
-        id: 'inventory/' + tab, tab, icon, game,
+        id: 'inventory/' + tab,
+        tab,
+        icon,
+        game,
         name: name + ' 후보 ' + total + '건',
         label: waiting.length === 1 ? game.nameKo : waiting.length + '개 게임에서 승인 대기 중',
         multiple: waiting.length > 1,
@@ -402,6 +405,14 @@ const catalog = (() => {
       n = r.candidates?.length || 0
     const guide = (title, help, actions = '') =>
       '<strong>' + title + '</strong><p>' + help + '</p><div class="catalog-row">' + actions + '</div>'
+    if (retrying(p) && r.recovery.reason === 'source')
+      return guide(
+        '공개 도감을 다시 찾을 예정이에요',
+        '이름과 초상을 확인할 수 있는 목록이 아직 없어요. ' +
+          stamp(p.due) +
+          '부터 다시 찾아요. 게임을 다시 등록할 필요는 없어요.',
+        button('pause', '재탐색 중지'),
+      )
     if (retrying(p))
       return guide(
         r.recovery.reason === 'images' ? '이미지를 다시 확인할 예정이에요' : '자동으로 다시 시도해요',
@@ -429,12 +440,21 @@ const catalog = (() => {
       )
     if (kind === 'approve')
       return guide(
-        r.refreshed
-          ? '후보가 바뀌었어요. 다시 확인해 주세요.'
-          : n
-            ? '등록 후보 ' + n + '건을 확인해 주세요'
-            : '자동 갱신을 승인해 주세요',
-        (n ? '아래에서 이름과 이미지, 출처를 확인하세요. ' : '변경할 캐릭터는 없어요. ') +
+        r.rediscovered
+          ? '새 수집 방법을 확인해 주세요'
+          : r.refreshed
+            ? '후보가 바뀌었어요. 다시 확인해 주세요.'
+            : n
+              ? '등록 후보 ' + n + '건을 확인해 주세요'
+              : '자동 갱신을 승인해 주세요',
+        (r.rediscovered
+          ? '기존 도감을 읽지 못해 다른 방법을 찾았어요. 승인 전까지 기존 명단은 유지돼요. '
+          : '') +
+          (r.recipe?.by === 'filename'
+            ? '초상 파일명에서 이름을 가져왔어요. 실제 캐릭터인지 확인해 주세요. '
+            : n
+              ? '아래에서 이름과 이미지, 출처를 확인하세요. '
+              : '변경할 캐릭터는 없어요. ') +
           '승인하면 매일 자동으로 갱신해요.' +
           (r.held?.length ? ' 보류 항목은 제외돼요.' : '') +
           (!game.isActive ? ' 거래소는 따로 공개해야 해요.' : ''),
@@ -624,7 +644,7 @@ const catalog = (() => {
     const list = '<ul class="catalog-reasons">' + heldItems + '</ul>'
     details.innerHTML = `
       <div class="catalog-game"><h3>${esc(game.nameKo)}${choice.endsWith('/support') ? ' · 서포트' : ''}</h3><small>${game.isActive ? '공개' : '비공개'}</small>${flag(p)}</div>
-      <p class="catalog-meta">${p?.enabled ? '자동 수집 켜짐' : '자동 수집 꺼짐'}${p?.checked ? ' · 최근 확인 ' + stamp(p.checked) : ''}</p>
+      <p class="catalog-meta">${p?.enabled ? '자동 수집 켜짐' : review ? '승인 후 자동 수집' : retrying(p) ? '다음 탐색 예약됨' : '자동 수집 꺼짐'}${p?.checked ? ' · 최근 확인 ' + stamp(p.checked) : ''}</p>
       ${!busy && !game.isActive && !review ? '<div class="catalog-next" id="catalog-next">등록한 캐릭터 확인 중…</div>' : ''}
       <div class="catalog-next" data-kind="${kind}" id="catalog-guide">${guide}</div>
       ${kind === 'error' ? '<textarea id="catalog-report" readonly hidden aria-label="복사용 오류 보고서"></textarea>' : ''}
@@ -637,6 +657,7 @@ const catalog = (() => {
         r.total && !simple
           ? `<details id="catalog-history"><summary>수집 결과${review ? '' : ' · 신규 ' + (r.added?.length || 0) + '건 · 갱신 ' + (r.updated || 0) + '건'}</summary>
         ${r.repaired ? '<p>이미지 복구 ' + esc(r.repaired) + '건</p>' : ''}
+        ${r.reused && !review ? '<p>승인한 출처와 수집 방법을 다시 사용했어요.</p>' : ''}
         ${r.fallback ? '<p>예비 도감에서 수집했어요.</p>' : ''}
         <p>원본 ${esc(r.total)}건 · 검사 전 등록 ${esc(r.existing)}건 · 보류 ${held.length}건</p>
         <p>출처 ${esc(origins.get(r.source) || r.source)} ${r.source === 'trickcal' ? ' · <a href="https://mediate1082.github.io/trickcal-guide/">원문 보기 ↗</a>' : ''}</p>
@@ -870,7 +891,7 @@ const catalog = (() => {
         '원인 ' + (stalled(p) ? '실행 지연' : diagnostic(p)),
         '연속 실패 ' + Number(p.failures || 0) + '회 · 이미지 미확인 ' + Number(r.imageFailures || 0) + '건',
         '수집 주소 ' +
-          (p.sources.length ? '직접 지정' : '기본 도감') +
+          (r.recipe ? '자동 탐색' : p.sources.length ? '직접 지정' : '기본 도감') +
           ' · 자동 수집 ' +
           (p.enabled ? '켜짐' : '꺼짐'),
       ].join('\n')
@@ -939,7 +960,15 @@ const catalog = (() => {
         g,
         k,
         action,
-        urls: inputs('catalog-'),
+        // Re-run discovery if an unapproved automatic preview is refreshed.
+        // Sending the generated tree URL alone would lose its image mapping.
+        urls:
+          action === 'preview' &&
+          p?.result.recipe &&
+          !p.enabled &&
+          JSON.stringify(inputs('catalog-')) === JSON.stringify(p.sources)
+            ? []
+            : inputs('catalog-'),
         expected: p?.result.token || '',
       })
       if (error) return alert(error.message)

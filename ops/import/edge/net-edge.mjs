@@ -19,6 +19,7 @@ export async function sourceFetch(url, init = {}, hops = 3) {
   const u = new URL(publicUrl(url))
   if (!hosts.has(u.hostname) && !rosterHost(u.hostname) && !storeAsset(u.hostname))
     throw Error('허용되지 않은 출처')
+  if (u.hostname === 'api.github.com') init = { ...init, headers: { 'User-Agent': 'resetlist-catalog', ...init.headers } }
   const r = await globalThis.fetch(u, { ...init, redirect: 'manual', signal: AbortSignal.timeout(14000) })
   if (r.status >= 300 && r.status < 400 && hops && r.headers.has('location')) {
     await r.body?.cancel()

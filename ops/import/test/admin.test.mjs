@@ -349,6 +349,14 @@ test('admin browser: radar → draft → preview → approve → publish → dir
     await page.click('#catalog-back')
     await inbox.getByText('붕괴 스타레일').click()
     assert.equal(await page.locator('[data-action=apply]').isVisible(), true)
+    await db.exec(
+      `update "CharacterSync" set result=result||'{"recipe":{"by":"filename"},"rediscovered":true}'::jsonb where game_id='starrail'`,
+    )
+    await page.evaluate(() => catalog.refresh())
+    assert.match(await guide.innerText(), /새 수집 방법/)
+    assert.match(await guide.innerText(), /초상 파일명/)
+    await db.exec(`update "CharacterSync" set result=result-'recipe'-'rediscovered' where game_id='starrail'`)
+    await page.evaluate(() => catalog.refresh())
     await page.click('#catalog-back')
     await page.click('#catalog-issues')
     assert.equal(await filter('error').getAttribute('aria-pressed'), 'true')

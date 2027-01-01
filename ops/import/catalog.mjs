@@ -1,3 +1,4 @@
+import { searchRosters, replayRoster } from './roster-index.mjs'
 import { isStellaSora, stellaSora } from './stella-sora.mjs'
 import { inventoryIdentity } from './inventory-sources.mjs'
 import { isSilverPalace, silverPalace } from './silver-palace.mjs'
@@ -169,7 +170,19 @@ export function feed(data, url) {
   const rows = Array.isArray(data) ? data : (data?.characters ?? data?.items ?? data?.data)
   if (!Array.isArray(rows) || !rows.length || rows.length > 3000) throw Error('캐릭터 배열 1~3000건 필요')
   return rows
-    .filter((c) => c && c.released !== false && c.playable !== false)
+    .filter(
+      (c) =>
+        c &&
+        c.released !== false &&
+        c.playable !== false &&
+        !c.npc &&
+        !c.isNpc &&
+        c.isPlayable !== false &&
+        c.isReleased !== false &&
+        !c.hidden &&
+        !c.unreleased &&
+        !/^(npc|enemy|monster|skin|weapon)$/i.test(c.type),
+    )
     .map((c) => {
       const img = c.imageUrl || c.portrait || c.icon || c.image
       const backup = [c.imageBackup, c.portrait, c.icon, c.image].find(
@@ -195,63 +208,8 @@ export function feed(data, url) {
       }
     })
 }
-export async function discover(game, env = process.env) {
+async function suggestedFeeds(game, env = process.env) {
   const result = []
-  const queries = [
-    ...new Set(
-      [game.nameKo, game.nameEn && game.nameEn + ' characters', game.nameEn && game.nameEn + ' wiki'].filter(
-        Boolean,
-      ),
-    ),
-  ]
-  const headers = { 'User-Agent': 'resetlist-catalog' }
-  async function search(path) {
-    try {
-      const res = await fetch('https://api.github.com/' + path, {
-        headers,
-        signal: AbortSignal.timeout(9000),
-      })
-      if (res.ok) return await res.json()
-      await res.body?.cancel()
-    } catch {}
-    return {}
-  }
-  const matches = new Map()
-  for (const response of await pool(queries, (q) =>
-    search('search/repositories?per_page=8&q=' + encodeURIComponent(q)),
-  )) {
-    for (const item of response.items || []) {
-      const text = item.full_name + ' ' + (item.description || '')
-      if (
-        ![game.nameKo, game.nameEn].some(
-          (v) => normalize(v).length >= 2 && normalize(text).includes(normalize(v)),
-        )
-      )
-        continue
-      if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(item.full_name) || item.archived) continue
-      const score =
-        Number(/캐릭터|characters/i.test(text)) +
-        2 * Number(/도감|공략|wiki|guide|database|planner/i.test(text))
-      matches.set(item.full_name, score)
-    }
-  }
-  const repos = [...matches].sort((a, b) => b[1] - a[1]).slice(0, 4)
-  const lists = await pool(
-    repos,
-    async ([repo]) => {
-      const tree = await search('repos/' + repo + '/git/trees/HEAD?recursive=1')
-      return (tree.tree || [])
-        .filter(
-          (f) =>
-            f.type === 'blob' &&
-            f.size < 8e6 &&
-            /(^|\/)(characters|heroes|roster|students)([._-](min|ko|kr))?\.json$/i.test(f.path),
-        )
-        .map((f) => gh + repo + '/HEAD/' + f.path.split('/').map(encodeURIComponent).join('/'))
-    },
-    2,
-  )
-  result.push(...lists.flat())
   if (env.OPENAI_API_KEY && env.CATALOG_AI_MODEL)
     try {
       const res = await fetch('https://api.openai.com/v1/responses', {
@@ -302,43 +260,109 @@ export async function collect(game, existing, sources = [], preview = false, opt
     return { ...enriched, nameKo: entry?.name.ko || game.nameKo }
   }
   const localTitle = !game.nameEn || normalize(game.nameEn) === normalize(game.nameKo)
+  const previous = game.result?.recipe || game.approved_recipe
+  const identity = normalize(game.nameKo)
+  const saved =
+    sources.length === 1 && previous?.title === identity && previous.source === sources[0] ? previous : null
   if (!sources.length && localTitle) game = await resolveTitle()
   const usable = (rows) =>
     rows.some((c) => typeof c.nameKo === 'string' && /[가-힣]/.test(c.nameKo) && c.imageUrl) &&
     (existing.length < 20 || rows.length >= existing.length * 0.7)
-  const pages = sources.length ? [] : await findPages(game, read)
-  // A dedicated roster outranks teaser pages. Pin this exact page for approval and daily sync.
-  const best = pages
-    .filter((p) => p.rows.length >= 3 && usable(p.rows))
-    .sort((a, b) => b.rows.length - a.rows.length)[0]
-  if (best) return { rows: best.rows, source: best.url, discovered: true, evidence: evidence(pages) }
-  const choices = sources.length ? sources : await discover(game)
-  let unavailable = false
-  for (const source of choices) {
+  // Sample new sources before committing the queue to validating every portrait.
+  let samples = 0
+  async function accessible(rows) {
+    if (!usable(rows)) return false
+    if (!options.probe) return true
+    for (const row of rows.filter((r) => r.imageUrl).slice(0, 2)) {
+      if (++samples > 6) return false
+      try {
+        if (await options.probe(row.imageUrl)) return true
+      } catch {}
+    }
+    return false
+  }
+  const transient = (e) => /timeout|network|fetch failed|connection|HTTP (408|429|5\d\d)/i.test(e.message)
+  // A different method always returns a new preview, even during an automatic sync.
+  if (saved?.repo) {
     try {
-      const text = await read(source, 8e6)
-      const html = text.trimStart().startsWith('<')
-      if (html && text.length > 1600000) continue
-      let rows = html ? parseRoster(text, source, game).rows : feed(JSON.parse(text), source)
-      if (html && sources.length && !rows.length && localTitle)
-        rows = parseRoster(text, source, await resolveTitle()).rows
-      if (usable(rows))
-        return {
-          rows,
-          source,
-          discovered: !sources.length,
-          fallback: !!sources.length && source !== sources[0],
-          evidence: evidence([
-            ...pages,
-            { rows, label: html ? '도감 페이지' : '도감 데이터', url: source, status: '확인' },
-          ]),
-        }
+      const pinned = await replayRoster(saved, sources[0], read)
+      if (await accessible(pinned.rows)) return { ...pinned, recipe: saved }
     } catch (e) {
-      if (/timeout|network|fetch failed|connection|HTTP (408|429|5\d\d)/i.test(e.message)) unavailable = true
+      if (transient(e)) throw Error('도감 서버 일시 오류')
     }
   }
-  if (unavailable) throw Error('도감 서버 일시 오류')
-  throw Error(
-    '공식 사이트·위키·공략에서 한국어 이름과 이미지가 있는 목록을 못 찾았어요. 도감 주소를 지정하거나 직접 등록하세요',
+  async function search() {
+    if (sources.length && localTitle) game = await resolveTitle()
+    const pages = await findPages(game, read)
+    for (const page of pages
+      .filter((p) => p.rows.length >= 3)
+      .sort((a, b) => b.rows.length - a.rows.length)) {
+      if (await accessible(page.rows))
+        return {
+          rows: page.rows,
+          source: page.url,
+          discovered: true,
+          recipe: { v: 1, by: 'page', source: page.url, title: identity },
+          evidence: evidence(pages),
+        }
+    }
+    const { found, blocked, feeds } = await searchRosters(game, read)
+    for (const match of found) {
+      if (await accessible(match.rows))
+        return {
+          ...match,
+          recipe: { ...match.recipe, source: match.source, title: identity },
+          evidence: [...evidence(pages), ...match.evidence],
+        }
+    }
+    return direct([...feeds, ...(await suggestedFeeds(game))], pages, blocked)
+  }
+  async function direct(choices, pages, unavailable = false) {
+    for (const source of choices) {
+      try {
+        const text = await read(source, 8e6)
+        const html = text.trimStart().startsWith('<')
+        if (html && text.length > 1600000) continue
+        let rows = html ? parseRoster(text, source, game).rows : feed(JSON.parse(text), source)
+        if (html && sources.length && !rows.length && localTitle)
+          rows = parseRoster(text, source, await resolveTitle()).rows
+        if (pages && rows.length < 3) continue
+        if (saved && !pages && (html ? 'page' : 'feed') !== saved.by) continue
+        if (pages || saved ? await accessible(rows) : usable(rows))
+          return {
+            ...(pages
+              ? { recipe: { v: 1, by: html ? 'page' : 'feed', source, title: identity } }
+              : saved
+                ? { recipe: saved, reused: true }
+                : {}),
+            rows,
+            source,
+            discovered: !sources.length,
+            fallback: !!sources.length && source !== sources[0],
+            evidence: evidence([
+              ...(pages || []),
+              { rows, label: html ? '도감 페이지' : '도감 데이터', url: source, status: '확인' },
+            ]),
+          }
+      } catch (e) {
+        if (transient(e)) unavailable = true
+      }
+    }
+    if (unavailable) throw Error('도감 서버 일시 오류')
+    return null
+  }
+  if (sources.length && !saved?.repo) {
+    const pinned = await direct(sources)
+    if (pinned) return pinned
+  }
+  if (!sources.length || saved) {
+    const found = await search()
+    if (found) return { ...found, discovered: true, rediscovered: !!saved }
+  }
+  throw Object.assign(
+    Error(
+      '공식 사이트·위키·공략에서 한국어 이름과 이미지가 있는 목록을 못 찾았어요. 도감 주소를 지정하거나 직접 등록하세요',
+    ),
+    { retryDiscovery: !sources.length || !!saved },
   )
 }

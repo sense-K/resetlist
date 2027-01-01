@@ -16,12 +16,17 @@ set search_path=pg_catalog,public as $$
  from public."Character" where "gameId"=g and kind=k) c;
 $$;
 
+-- Keep the approved mapping separate from the latest preview so pause/resume
+-- and an unsuccessful replacement never lose the last working configuration.
+alter table public."CharacterSync" add column if not exists approved_recipe jsonb;
 create or replace function rl.catalog_payload(r uuid) returns jsonb language sql stable
 set search_path=pg_catalog,public as $$
  select jsonb_build_object('op','catalog','game',jsonb_build_object(
  'slug',g.slug,'nameKo',g."nameKo",'nameEn',g."nameEn",'kind',s.kind,'sources',s.sources,
  'request',s.request,'approved_sources',s.approved_sources,'approved_slug',s.approved_slug,
- 'changed',s.changed,'fingerprint',s.fingerprint,'result',jsonb_build_object('audited',s.result->'audited','token',s.result->'token')),
+ 'changed',s.changed,'fingerprint',s.fingerprint,'result',jsonb_build_object('audited',s.result->'audited','token',s.result->'token',
+ 'recipe',case when s.request in ('apply','preview') and s.result->'recipe' is not null then s.result->'recipe'
+   when s.sources=s.approved_sources and s.approved_slug=g.slug then s.approved_recipe end)),
  'existing',rl.catalog_rows(s.game_id,s.kind))
  from public."CharacterSync" s join public."Game" g on g.id=s.game_id where revision=r;
 $$;
@@ -56,8 +61,16 @@ begin
  if msg is null then
    res:=answer->'result'; changes:=answer->'changes';
    if not coalesce(res->>'mode'=coalesce(s.request,'sync') or
-    (s.request='apply' and res->>'mode'='preview'),false) or
+    (s.request='apply' and res->>'mode'='preview') or
+    (res->>'rediscovered'='true' and res->>'mode'='preview' and s.enabled and s.approved_recipe is not null),false) or
     jsonb_typeof(changes) is distinct from 'array' or (res->>'total')::int not between 1 and 3000 then raise exception 'invalid reply'; end if;
+   if res ? 'recipe' and (jsonb_typeof(res->'recipe')<>'object' or octet_length((res->'recipe')::text)>4096
+     or res#>>'{recipe,source}' is distinct from answer#>>'{sources,0}' or jsonb_array_length(answer->'sources')<>1)
+     then raise exception 'invalid discovery method'; end if;
+   if res->>'mode' in ('sync','audit') and (s.approved_recipe is not null or res ? 'recipe') and
+     (s.approved_recipe is distinct from res->'recipe' or to_jsonb(s.approved_sources) is distinct from answer->'sources')
+     then raise exception 'unapproved discovery method'; end if;
+   if res->>'mode'='apply' and s.result->'recipe' is distinct from res->'recipe' then raise exception 'changed discovery method'; end if;
    if res->>'mode'='preview' and jsonb_array_length(changes)>0 then raise exception 'preview'; end if;
    if res->>'mode'='apply' and (s.result->>'token' is null or s.result->>'token' is distinct from res->>'token') then raise exception 'approval'; end if;
    if jsonb_array_length(changes)>0 then
@@ -85,6 +98,7 @@ begin
    note:=answer->>'notice';
  else
    res:=jsonb_build_object('mode',coalesce(s.request,'sync'),'error',msg,'audited',s.result->'audited');
+   if s.result ? 'recipe' then res:=res||jsonb_build_object('recipe',s.result->'recipe'); end if;
    note:='동기화 실패'; source_list:=s.sources;
  end if;
  n:=case when msg is null then 0 else s.failures+1 end;
@@ -99,7 +113,11 @@ begin
      when answer->>'fault' in ('source','network','config','unknown') then answer->>'fault'
      when msg='수집 분할 한도 초과' then 'source' else 'unknown' end;
    retries:=n;
-   if reason in ('network','unknown') and n<=2 then
+   if s.request='preview' and s.kind='character' and
+      (answer->>'retryDiscovery'='true' or (cardinality(s.sources)=0 and reason='network' and n>2)) then
+     retry_delay:=case when n<=3 then interval '1 day' else interval '7 days' end;
+     next_request:='preview';
+   elsif reason in ('network','unknown') and n<=2 then
      retry_delay:=case when n=1 then interval '5 minutes' else interval '30 minutes' end;
      next_request:=case when s.request='apply' then 'preview' else s.request end;
    end if;
@@ -124,7 +142,9 @@ begin
  elsif s.result ? 'recovery' or s.failures>0 then
    res:=res||jsonb_build_object('recovered',true);
  end if;
- update public."CharacterSync" set enabled=enabled or enabled_now,request=next_request,lease_until=null,
+ update public."CharacterSync" set enabled=case when res->>'rediscovered'='true' then false else enabled or enabled_now end,
+  approved_recipe=case when enabled_now then res->'recipe' else approved_recipe end,
+  request=next_request,lease_until=null,
   revision=gen_random_uuid(), approved_sources=case when enabled_now then source_list else approved_sources end,
   approved_slug=case when enabled_now then slug0 else approved_slug end,
   failures=n,notice=note,result=res,checked=now(),sources=source_list,

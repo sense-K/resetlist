@@ -104,7 +104,7 @@ async function catalog({ game: g, existing, state = {} }) {
   try {
     const p = await prepare({ query: async () => ({ rows: existing }) }, g, {
       collect: async (...args) => {
-        state.list ??= await collect(...args, { offlineBrowser: true, detail })
+        state.list ??= await collect(...args, { offlineBrowser: true, detail, probe: checkImage })
         delete state.details
         return state.list
       },
@@ -165,7 +165,7 @@ export default {
       return new Response(null, { status: 403 })
     try {
       const body = await request.json()
-      if (body.op === 'health') return json({ version: 'catalog-inventory-2' })
+      if (body.op === 'health') return json({ version: 'catalog-discovery-3' })
       if (body.op === 'probe') {
         const rows = await fetchCharacters()
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))
@@ -182,6 +182,7 @@ export default {
         fault: classifyFault(String(e.message)),
         diagnostics: e.diagnostics,
         issue: e.issue,
+        retryDiscovery: e.retryDiscovery,
         error: String(e.message)
           .replace(/https?:\S+/g, '[주소]')
           .replace(/[<>"'\x00-\x1f]/g, '')

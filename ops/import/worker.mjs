@@ -90,16 +90,22 @@ export async function prepare(db, g, options = {}) {
     (mode === 'sync' && (!g.result?.audited || Date.now() - Date.parse(g.result.audited) > 7 * 86400000))
   // For image repair, request upstream images even for the existing Uma roster.
   const input = audit && g.slug === 'umamusume' ? existing.map((c) => ({ ...c, imageUrl: null })) : existing
-  const { rows, source, discovered, evidence } = await (options.collect || collect)(g, input, g.sources, mode === 'preview')
+  const { rows, source, discovered, evidence, recipe, reused, rediscovered } = await (
+    options.collect || collect
+  )(g, input, g.sources, mode === 'preview')
+  if (rediscovered) mode = 'preview'
   // Keep the full DB snapshot for concurrency checks, including legacy NPCs.
-  const roster = source === 'umamusume' && g.kind === 'character'
-    ? existing.filter((c) => !isUmaStaff(c.nameKo))
-    : existing
+  const roster =
+    source === 'umamusume' && g.kind === 'character'
+      ? existing.filter((c) => !isUmaStaff(c.nameKo))
+      : existing
   const { changes, held, missing, fingerprint, token } = await plan({
     game: g,
     existing: roster,
     rows,
-    source,
+    source: recipe
+      ? [source, recipe.v, recipe.title, recipe.repo, recipe.file, recipe.path, recipe.dir, recipe.by]
+      : source,
     audit,
     manual: mode === 'preview' || mode === 'apply',
     read: options.read,
@@ -107,7 +113,8 @@ export async function prepare(db, g, options = {}) {
   })
   const refreshed = mode === 'apply' && token !== g.result.token
   if (refreshed) mode = 'preview'
-  const selected = mode === 'preview' ? [] : mode === 'audit' ? changes.filter((c) => c.id && c.bytes) : changes
+  const selected =
+    mode === 'preview' ? [] : mode === 'audit' ? changes.filter((c) => c.id && c.bytes) : changes
   if (mode === 'audit') for (const c of selected) c.fields = { imageUrl: c.fields.imageUrl }
   if (mode !== 'preview' && !changes.length && !existing.length)
     throw Error('등록 가능한 캐릭터 없음 · 이름과 이미지를 확인해 주세요')
@@ -120,6 +127,7 @@ export async function prepare(db, g, options = {}) {
     refreshed,
     source,
     evidence,
+    ...(recipe ? { recipe, reused: !!reused, rediscovered: !!rediscovered } : {}),
     token: existing.length || changes.length ? token : null,
     total: rows.length,
     existing: roster.length,
@@ -186,7 +194,7 @@ async function finish(db, g, p, options) {
       await apply(db, g, selected)
     }
     await db.query(
-      `update "CharacterSync" set enabled=enabled or $2, request=null,lease_until=null,
+      `update "CharacterSync" set enabled=case when ($4::jsonb->>'rediscovered')='true' then false else enabled or $2 end, request=null,lease_until=null,
       approved_sources=case when $2 then $5::text[] else approved_sources end,
       approved_slug=case when $2 then $7 else approved_slug end,
       due=case when $3=1 then now()+interval '30 minutes' else
