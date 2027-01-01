@@ -31,7 +31,7 @@ let browser
   await p.route('**/shop/seller',async r=>r.fulfill({contentType:'text/html',body:await renderShop()}))
   await p.exposeFunction('catalog',catalog)
   await p.exposeFunction('callDb',async (method,params)=>{
-    const functions=['rl_confirm_payment','rl_sales','rl_inventory','rl_manage','rl_publish','rl_act','rl_open','rl_inbox','rl_read','rl_log']
+    const functions=['rl_shop_days','rl_visit_shop','rl_banner_version','rl_confirm_payment','rl_sales','rl_inventory','rl_manage','rl_publish','rl_act','rl_open','rl_inbox','rl_read','rl_log']
     assert(functions.includes(method))
     assert(Object.keys(params).every(k=>/^p_[a-z_]+$/.test(k)))
     const args=Object.keys(params).map((k,i)=>k+'=> $'+(i+1)).join(',')
@@ -67,7 +67,8 @@ let browser
   await p.click('#go');await p.waitForFunction(()=>!busy&&!syncing)
  }
  await s.goto(base+'/')
- await s.click('.guild-buttons a:first-child')
+ await s.click('#seller')
+ await s.click('main a[href="/trade/register/"]')
  await s.click('#gcard-game')
  await s.click('#contents summary')
  await s.fill('#char-search','카르')
@@ -170,20 +171,9 @@ let browser
  console.log('published bulk',(await c.query('select price,status from fixture."Listing" where "gameId"=$1',['game'])).rows)
  const shopUrl=base+'/shop/seller'
  await s.goto(shopUrl)
- // Cancelled purchases with missing background artwork.
- await s.route('**/missing-*',r=>r.fulfill({status:404,body:''}))
- await s.evaluate(()=>{
-   const make=(imageUrl,artImageUrl,status='cancelled')=>({
-     status,createdAt:new Date().toISOString(),
-     listing:{id:'cookie',price:79800,game:{nameKo:'쿠키런킹덤',emoji:'🍪',imageUrl,artImageUrl}}
-   })
-   mgrRenderPurchases([{listing:null,status:'cancelled'},make('/favicon.svg','/missing-art'),
-     make('/missing-icon','/img/guild/sky.webp','completed'),make('/missing-icon','/missing-art'),make(null,null)])
- })
- await s.waitForFunction(()=>document.querySelectorAll('#shop-purchases-list img').length===2)
- const thumbs=s.locator('#shop-purchases-list img')
- assert.deepEqual(await thumbs.evaluateAll(imgs=>imgs.map(i=>[i.getAttribute('src'),i.naturalWidth>0])),[['/favicon.svg',true],['/img/guild/sky.webp',true]])
- assert.deepEqual(await s.locator('.my-listing-thumb-placeholder').allTextContents(),['🍪','🍪'])
+ await s.click('.shop-owner-actions a')
+ await s.waitForSelector('#management')
+ await s.click('#management > summary')
  await s.click('#inventory-panel summary')
  assert.match(await s.innerText('.seller-totals'),/22,000원/)
  await s.fill('#inventory-search','카르테시아')
@@ -194,17 +184,20 @@ let browser
  assert.equal(await s.innerText('#inventory-count'),'2개 선택')
  await Promise.all([s.waitForEvent('load'),s.click('[data-job=pause]')])
  assert.equal((await catalog()).filter(l=>l.status==='paused').length,2)
+ await s.click('#management > summary')
  await s.click('#inventory-panel summary')
  await s.selectOption('#inventory-filter','paused')
  await s.check('#inventory-all')
  await Promise.all([s.waitForEvent('load'),s.click('[data-job=resume]')])
  assert.equal((await catalog()).filter(l=>l.status==='active').length,2)
+ await s.click('#management > summary')
  await s.click('#seller-tools details:first-of-type summary')
  const [dl]=await Promise.all([s.waitForEvent('download'),s.click('#sales-download')])
  const text=require('fs').readFileSync(await dl.path(),'utf8')
  assert(text.includes('22000')&&!text.includes('공급처'))
  await a.goto(shopUrl)
- assert(await a.isHidden('#seller-tools'))
+ assert.equal(await a.locator('#seller-tools,#shop-purchases-section').count(),0)
+ assert(await a.isHidden('.shop-owner-actions'))
  assert(!(await a.content()).includes('공급처 7'))
  assert.deepEqual(errors,[])
  console.log('Seller journey passed')

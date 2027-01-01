@@ -1,173 +1,126 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="UTF-8">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="shortcut icon" href="/favicon.svg">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="google-adsense-account" content="ca-pub-2411291444354261">
-  <title>리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매</title>
-  <meta name="description" content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요.">
-  <meta name="keywords" content="리세계 판매, 돌계 판매, 리세계 등록, 돌계 등록, 리세계 대행, 돌계 대행, 계정 대행, 타오바오 대행, 타오바오 계정, 리세계 거래, 돌계 거래, 게임 계정 판매, 계정 팔기, 원신 리세계, 원신 돌계, 니케 리세계, 블루아카이브 리세계, 에픽세븐 돌계, 리세리스트">
-  <link rel="canonical" href="https://resetlist.kr/">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://resetlist.kr/">
-  <meta property="og:title" content="리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매">
-  <meta property="og:description" content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요.">
-  <meta property="og:site_name" content="리세리스트">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매">
-  <meta name="twitter:description" content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요.">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "리세리스트",
-    "url": "https://resetlist.kr",
-    "description": "리세계·돌계 거래 플랫폼. 대행 상점과 개인 판매자가 수수료 없이 계정을 판매하는 곳.",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": {
-        "@type": "EntryPoint",
-        "urlTemplate": "https://resetlist.kr/trade/?q={search_term_string}"
-      },
-      "query-input": "required name=search_term_string"
-    }
-  }
-  </script>
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/home.css">
-  <link rel="preload" href="/img/guild/sky.webp" as="image">
-</head>
-<body class="guild-home">
-<div id="navbar"></div>
-<main class="guild">
-  <section class="guild-hero">
-    <div class="guild-intro">
-      <span class="guild-fee">✦ 거래 수수료 0원</span>
-      <h1>리세계·돌계<br><span>직거래 상점</span></h1>
-      <div class="guild-buttons">
-        <a href="/trade/register/">＋ 판매글 등록</a>
-        <a href="/trade/">거래소 보기 <span aria-hidden="true">〉</span></a>
-      </div>
-    </div>
-  </section>
-  <nav class="guild-tools" aria-label="판매자 바로가기">
-    <a href="/mypage/"><i class="guild-icon"></i>내 상점</a>
-    <a href="/trade/bulk/"><i class="guild-icon cards"></i>일괄 등록</a>
-    <a href="/chat/?filter=sell"><i class="guild-icon chat"></i>판매 채팅</a>
-  </nav>
-  <section class="guild-games">
-    <div class="guild-heading">
-      <h2>게임별 거래소</h2>
-      <a href="/trade/">전체보기 〉</a>
-    </div>
-    <div class="guild-tiles">
-      <a href="/trade/bluearchive/"><i aria-hidden="true">✦</i>블루 아카이브</a>
-      <a href="/trade/wuwa/"><i aria-hidden="true">✦</i>명조</a>
-      <a href="/trade/epic7/"><i aria-hidden="true">✦</i>에픽세븐</a>
-      <a href="/trade/nikke/"><i aria-hidden="true">✦</i>니케</a>
-    </div>
-  </section>
-  <nav class="guild-reading" aria-label="거래 준비">
-    <a href="/trade/price/"><span>가격 정하기</span>캐릭터별 시세 비교　›</a>
-    <a href="/guide/"><span>처음 거래한다면</span>구매·판매 가이드　›</a>
-  </nav>
-  <section class="guild-feed">
-    <div class="guild-heading">
-      <h2>새로 올라온 계정</h2>
-      <a href="/trade/">더보기 〉</a>
-    </div>
-    <div id="guild-latest" aria-live="polite">판매글을 불러오는 중이에요.</div>
-  </section>
-</main>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-adsense-account" content="ca-pub-2411291444354261" />
+    <title>리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매</title>
+    <meta
+      name="description"
+      content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요."
+    />
+    <meta
+      name="keywords"
+      content="리세계 판매, 돌계 판매, 리세계 등록, 돌계 등록, 리세계 대행, 돌계 대행, 계정 대행, 타오바오 대행, 타오바오 계정, 리세계 거래, 돌계 거래, 게임 계정 판매, 계정 팔기, 원신 리세계, 원신 돌계, 니케 리세계, 블루아카이브 리세계, 에픽세븐 돌계, 리세리스트"
+    />
+    <link rel="canonical" href="https://resetlist.kr/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://resetlist.kr/" />
+    <meta property="og:title" content="리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매" />
+    <meta
+      property="og:description"
+      content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요."
+    />
+    <meta property="og:site_name" content="리세리스트" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="리세리스트 - 리세계·돌계 거래 플랫폼 | 수수료 0원 판매" />
+    <meta
+      name="twitter:description"
+      content="리세계·돌계를 판매하는 곳. 대행 상점도 개인 판매자도 수수료 없이 등록하고, 게임별·캐릭터별로 찾는 구매자에게 바로 노출됩니다. 가입하면 내 상점이 자동으로 생겨요."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "리세리스트",
+        "url": "https://resetlist.kr",
+        "description": "리세계·돌계 거래 플랫폼. 대행 상점과 개인 판매자가 수수료 없이 계정을 판매하는 곳.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://resetlist.kr/trade/?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/home.css" />
+    <link rel="preload" href="/img/guild/sky.webp" as="image" />
+  </head>
+  <body class="market-page">
+    <div id="navbar"></div>
+    <main class="market-ui">
+      <section class="market-hero">
+        <div class="tag"><i data-icon="spark"></i> 거래 수수료 0원</div>
+        <h1>
+          판매 계정 관리도
+          <span
+            >한곳에서<svg viewBox="0 0 160 11" preserveAspectRatio="none">
+              <path d="M1 6Q63 -3 158 5Q161 6 156 7Q81 5 4 11Z" /></svg
+          ></span>
+        </h1>
+        <p>판매자 센터에서 판매글과 재고, 채팅을 한 번에 관리하세요.</p>
+        <a class="primary action" id="seller" href="/mypage/"
+          ><i data-icon="store"></i>판매자 센터 열기<i data-icon="arrow"></i
+        ></a>
+      </section>
+      <section id="posts">
+        <div class="title">
+          <h2>최신 판매글</h2>
+          <div class="controls">
+            <label class="box search"
+              ><i data-icon="search"></i
+              ><input
+                type="search"
+                id="query"
+                placeholder="게임명, 캐릭터명 검색"
+                aria-label="게임명, 캐릭터명 검색"
+            /></label>
+            <label class="box sort"
+              ><span>최신순</span><i data-icon="down"></i
+              ><select id="sort" aria-label="정렬">
+                <option>최신순</option>
+                <option>낮은 가격순</option>
+                <option>높은 가격순</option>
+              </select></label
+            >
+            <button class="box" id="filter"><i data-icon="tune"></i>상세 필터</button>
+          </div>
+        </div>
 
-<!-- 내 상점 소개 (판매자 대상) -->
-<section class="update-notice-section">
-  <div class="update-notice-inner">
-    <div class="update-notice-head">
-      <span class="update-notice-tag">판매자 전용</span>
-      <h2 class="update-notice-title">가입하면 <b>내 상점</b>이 생겨요</h2>
-      <p class="update-notice-sub">등록비·중개 수수료 0원. 판매 대금은 전액 판매자 몫이고, 상점 주소를 그대로 공유해서 쓸 수 있어요.</p>
-    </div>
-
-    <div class="shop-points">
-      <div class="update-card">
-        <div class="update-card-icon">🏪</div>
-        <div class="update-card-title">내 주소를 가진 상점</div>
-        <div class="update-card-desc">가입하면 <b>resetlist.kr/shop/내아이디</b> 주소가 바로 생겨요. 오픈채팅·커뮤니티에 그 주소만 올리면 구매자가 내 계정만 모아서 봅니다. 대행 상점 운영에 그대로 쓸 수 있어요.</div>
-      </div>
-      <div class="update-card">
-        <div class="update-card-icon">📋</div>
-        <div class="update-card-title">판매 관리가 한 화면에서</div>
-        <div class="update-card-desc">판매중·거래중·판매완료 개수를 한눈에 보고 필터로 바로 걸러요. <b>거래 제안이 오면</b> 채팅에서 확인하고 수락할 수 있어요. 끌올·수정·삭제도 목록에서 바로.</div>
-      </div>
-      <div class="update-card">
-        <div class="update-card-icon">🎮</div>
-        <div class="update-card-title">리세계도 돌계도</div>
-        <div class="update-card-desc">보유 캐릭터를 골라 등록하면 그 캐릭터를 찾는 구매자에게 검색으로 노출돼요. 재화만 파는 <b>돌계</b>도 수량을 넣으면 <b>약 N연 분량</b>으로 환산해 보여줍니다.</div>
-      </div>
-      <div class="update-card">
-        <div class="update-card-icon">🏅</div>
-        <div class="update-card-title">판매자 등급이 붙어요</div>
-        <div class="update-card-desc">거래 완료 건수와 후기 평점에 따라 <b>우수 판매자 · 파워 판매자</b> 등급이 매일 자동으로 반영돼요. 등급이 높을수록 구매자가 믿고 삽니다.</div>
-      </div>
-    </div>
-
-    <div class="shop-demo-cta-row">
-      <a href="/mypage/" class="btn btn-primary shop-demo-cta">내 상점으로 이동 →</a>
-    </div>
-  </div>
-</section>
-
-<!-- SEO 본문: 판매자 대상 안내 (리세계/돌계/대행/타오바오) -->
-<section class="home-seo-section">
-  <div class="home-seo-inner">
-    <h2 class="home-seo-title">리세계·돌계, 리세리스트에서 판매하세요</h2>
-    <p class="home-seo-lead">
-      리세리스트는 계정을 직접 파는 곳이 아니라, <b>판매자가 자기 계정을 올려 파는 거래 플랫폼</b>이에요.
-      타오바오에서 계정을 들여오는 대행 상점도, 리세계를 직접 돌린 개인도 똑같이 등록할 수 있습니다.
-    </p>
-
-    <div class="home-seo-grid">
-      <div class="home-seo-item">
-        <h3>수수료가 없어요</h3>
-        <p>등록비도 중개 수수료도 <b>0원</b>이에요. 구매자와 판매자가 리세리스트 채팅에서 직접 거래하고,
-        <b>판매 대금은 전액 판매자 몫</b>입니다. 정산을 기다릴 일도 없어요.</p>
-      </div>
-      <div class="home-seo-item">
-        <h3>구매자가 찾아옵니다</h3>
-        <p>구매자는 <b>보유 캐릭터로 검색</b>해서 계정을 찾아요. 원신 자백, 니케 크라운처럼
-        내 계정에 있는 캐릭터를 등록해두면 그 캐릭터를 찾는 사람에게 바로 노출됩니다.</p>
-      </div>
-      <div class="home-seo-item">
-        <h3>돌계도 그대로 등록</h3>
-        <p>캐릭터 없이 원석·성옥·쥬얼만 있는 <b>돌계</b>도 재화 수량만 적으면 돼요.
-        <b>약 몇 연 분량</b>인지 자동으로 계산해서 보여주니 구매자가 가치를 바로 판단합니다.</p>
-      </div>
-      <div class="home-seo-item">
-        <h3>내 상점이 생겨요</h3>
-        <p>가입하면 <b>resetlist.kr/shop/내아이디</b> 주소가 만들어져요. 이 링크를 오픈채팅이나
-        커뮤니티에 올리면 내 매물만 모아 보여줄 수 있어, 대행 상점 운영에 그대로 쓸 수 있습니다.</p>
-      </div>
-    </div>
-
-    <p class="home-seo-tail">
-      지원 게임 — 원신 리세계·돌계, 니케 리세계·돌계, 블루아카이브 리세계, 에픽세븐 리세계·돌계,
-      붕괴 스타레일 돌계, 젠레스 존 제로 리세계, 명조 워더링 웨이브 리세계, 쿠키런킹덤 리세계,
-      이환 리세계·돌계, 트릭컬 리바이브, 림버스 컴퍼니, 세븐나이츠 리버스, 몬길 스타다이브까지
-      게임별로 리세계·돌계를 등록하고 판매할 수 있어요.
-    </p>
-  </div>
-</section>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script>
-  document.getElementById('navbar').innerHTML = renderNavbar('home')
-  loadAndRenderGameUI(null)
-</script>
-<script src="/js/home.js"></script>
-<div id="footer"></div>
-</body>
+        <div class="filters" aria-label="게임 선택"></div>
+        <div class="grid" id="feed" aria-live="polite">판매글을 불러오는 중이에요.</div>
+        <button class="box load-more" hidden>더 보기</button>
+      </section>
+      <dialog aria-labelledby="filter-label">
+        <form id="options">
+          <div class="row">
+            <h3 id="filter-label">상세 필터</h3>
+            <button type="button" class="reset">초기화</button>
+            <button type="button" class="close" aria-label="닫기"><i data-icon="close"></i></button>
+          </div>
+          <span class="label">계정 유형</span>
+          <div id="types"></div>
+          <label class="label" for="server">서버</label>
+          <select id="server" class="box"></select>
+          <span class="label">가격 범위 (원)</span>
+          <div class="row">
+            <input id="min" type="number" min="0" placeholder="최저 가격" aria-label="최저 가격" /> –
+            <input id="max" type="number" min="0" placeholder="최고 가격" aria-label="최고 가격" />
+          </div>
+          <label class="label"><input type="checkbox" id="liked" /> 관심 판매글만 보기 (이 브라우저)</label>
+          <button class="primary" type="submit">필터 적용</button>
+        </form>
+      </dialog>
+    </main>
+    <div id="footer"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/config.js"></script>
+    <script src="/js/account-cards.js"></script>
+    <script src="/js/home.js"></script>
+  </body>
 </html>

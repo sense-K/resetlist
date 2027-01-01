@@ -252,26 +252,27 @@ async function initNavbarAuth() {
   if (!el) return
   if (session?.user) {
     startChatCount(session.user.id)
-    let { data: user } = await db.from('User').select('nickname, username').eq('id', session.user.id).maybeSingle()
-    if (!user) {
-      const meta = session.user.user_metadata
-      const nickname = meta?.full_name ?? meta?.name ?? session.user.email?.split('@')[0] ?? '사용자'
-      await db.from('User').insert({ id: session.user.id, nickname, isPhoneVerified: false, createdAt: new Date().toISOString() })
-      user = { nickname, username: null }
-    }
+    const user = await ensureAccount(session.user).catch(err=>{console.error(err);return null})
     const nickname = String(user?.nickname ?? '사용자').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    const shopPath = user?.username ? `/shop/${encodeURIComponent(user.username)}` : '/mypage/'
+
     // 운영자 계정에만 관리자 페이지 진입 버튼 노출
     const isAdminUser = session.user.email === ADMIN_EMAIL
     const adminLink = isAdminUser ? `<a href="/admin/" class="nav-admin-btn">⚙ 관리자</a> <a href="/chat/reports">거래 신고</a>` : ''
     el.innerHTML = `
-      <a href="${shopPath}" class="guild-account" title="내 상점">${nickname}</a>
+      <details class="account-dropdown">
+        <summary><span>${nickname}</span>⌄</summary>
+        <div>
+          <a href="/mypage/"><i class="guild-icon"></i>판매자 센터</a>
+          <a href="/purchases/"><i class="guild-icon cards"></i>내 구매 내역</a>
+          <button onclick="authSignOut()">로그아웃</button>
+        </div>
+      </details>
       ${adminLink}
-      <button class="login-btn guild-logout" onclick="authSignOut()" style="background:none;border:none;cursor:pointer;">로그아웃</button>
     `
     if (mobileEl) {
       mobileEl.innerHTML = `
-        <a href="${shopPath}" class="btn btn-primary" style="text-align:center;">내 상점 (${nickname})</a>
+        <a href="/mypage/" class="btn btn-primary">판매자 센터</a>
+        <a href="/purchases/" class="btn btn-outline">내 구매 내역</a>
         ${isAdminUser ? `<a href="/admin/" class="btn btn-outline" style="text-align:center;">⚙ 관리자 페이지</a><a href="/chat/reports">거래 신고</a>` : ''}
         <button class="mobile-logout-btn" onclick="authSignOut()">로그아웃</button>
       `
@@ -297,23 +298,35 @@ async function requireAuth() {
     window.location.href = '/auth/?next=' + encodeURIComponent(location.pathname + location.search)
     return null
   }
-  // User 테이블에 없으면 자동 생성
-  const { data: existing } = await db.from('User').select('id').eq('id', session.user.id).maybeSingle()
-  if (!existing) {
-    const now = new Date().toISOString()
-    const { error: insertErr } = await db.from('User').insert({
-      id: session.user.id,
-      nickname: session.user.email?.split('@')[0] ?? '사용자',
-      isPhoneVerified: false,
-      createdAt: now
-    })
-    if (insertErr) {
-      console.error('User 생성 실패:', insertErr)
-      throw new Error('사용자 정보 생성에 실패했어요. 다시 로그인해주세요.')
-    }
-  }
+  await ensureAccount(session.user)
   return session.user
 }
+
+// The navbar and protected pages can request the same first Google sign-in concurrently.
+const profileLoads = new Map()
+function ensureAccount(user) {
+  if(!profileLoads.has(user.id)){
+    const pending = (async()=>{
+      const {data,error}=await db.from('User').select('nickname,username').eq('id',user.id).maybeSingle()
+      if(error)throw error
+      if(data)return data
+      const meta=user.user_metadata
+      const nickname=meta?.nickname||meta?.full_name||meta?.name||user.email?.split('@')[0]||'사용자'
+      const result=await db.from('User').insert({id:user.id,nickname,isPhoneVerified:false,createdAt:new Date().toISOString()})
+      if(result.error && result.error.code!=='23505')throw result.error
+      return {nickname}
+    })()
+    profileLoads.set(user.id,pending)
+    pending.catch(()=>profileLoads.delete(user.id))
+  }
+  return profileLoads.get(user.id)
+}
+document.addEventListener('click',event=>{
+  if(!event.target.closest('.account-dropdown'))document.querySelector('.account-dropdown[open]')?.removeAttribute('open')
+})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')document.querySelector('.account-dropdown[open]')?.removeAttribute('open')
+})
 
 // 게임 아이콘 렌더 (앱 아이콘 or 이모지 fallback)
 function gameIcon(game, size = 20) {
@@ -409,26 +422,6 @@ async function loadAndRenderGameUI(activeSlug) {
   }
   const { data: games } = await db.from('Game').select('id, nameKo, slug, emoji, imageUrl, artImageUrl').eq('isActive', true).order('sortOrder', { nullsFirst: false }).order('nameKo')
   if (!games) return
-
-  // 홈과 메뉴는 같은 게임 목록을 사용한다. 등록된 앱 아이콘을 먼저 쓴다.
-  for (const tile of document.querySelectorAll('.guild-tiles a')) {
-    const game = games.find(g => gameSlugToPath(g.slug) === tile.pathname)
-    if (!game) continue
-    const slot = tile.querySelector('i')
-    const sources = [...new Set([game.imageUrl, game.artImageUrl].filter(Boolean))]
-    const image = new Image()
-    image.alt = ''
-    function tryNext() {
-      if (!sources.length) {
-        slot.textContent = game.emoji || '✦'
-        return
-      }
-      image.src = sources.shift()
-      slot.replaceChildren(image)
-    }
-    image.onerror = tryNext
-    tryNext()
-  }
 
   // 게임 페이지 타이틀 업데이트 (이모지 → 앱아이콘)
   const titleEl = document.getElementById('game-page-title')
@@ -561,6 +554,7 @@ async function loadAndRenderGameUI(activeSlug) {
         </article>`
     }).filter(Boolean).join('')
   }
+  return games
 }
 
 // 등급명 → CSS 클래스명 변환

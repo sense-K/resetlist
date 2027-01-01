@@ -2,8 +2,11 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
-const read = path => fs.readFileSync(path, 'utf8')
-const files = require('node:child_process').execSync('git ls-files "*.html" "functions/*.js"', {encoding:'utf8'}).trim().split('\n')
+const read = (path) => fs.readFileSync(path, 'utf8')
+const files = require('node:child_process')
+  .execSync('git ls-files "*.html" "functions/*.js"', { encoding: 'utf8' })
+  .trim()
+  .split('\n')
 let count = 0
 for (const file of files) {
   const source = read(file)
@@ -14,25 +17,26 @@ for (const file of files) {
     count++
   }
 }
-const html = read('index.html').split('class="guild-tiles">')[1].split('</div>')[0]
-const tiles = [...html.matchAll(/href="([^"]+)"/g)].map(([,pathname]) => {
-  const slot = {replaceChildren(image) { this.image = image }}
-  return {pathname,slot,querySelector:()=>slot}
+const html = read('index.html')
+assert.ok(html.includes('href="/mypage/"'))
+assert.ok(html.includes('/js/account-cards.js'))
+assert.ok(!html.includes('guild-tiles'))
+for (const path of ['mypage', 'purchases', 'auth']) {
+  const page = read(path + '/index.html')
+  assert(page.includes('/css/home.css'))
+  assert(page.includes('noindex'))
+}
+const script = read('js/account-cards.js')
+const ctx = vm.createContext({
+  document: {
+    querySelector: () => ({ querySelectorAll: () => [], addEventListener() {} }),
+    getElementById: () => ({}),
+  },
+  renderNavbar: () => '',
 })
-const games = ['nikke','epicseven','bluearchive','wuwa'].map(slug=>({
-  slug, imageUrl:slug+'.png', artImageUrl:slug+'.webp', emoji:'✦'
-}))
-const db = {from(){return this},select(){return this},eq(){return this},order(){return this},data:games}
-const document = {querySelector:()=>null,getElementById:()=>null,querySelectorAll:()=>tiles}
-const config = read('js/config.js')
-const source = config.slice(config.indexOf('const SLUG_TO_PATH'), config.indexOf('async function loadAndRenderGameUI'))
-const load = config.match(/async function loadAndRenderGameUI[\s\S]*?\n}/)[0]
-vm.runInNewContext(source + load + '\nloadAndRenderGameUI(null)',{db,document,Image:class {}}).then(()=>{
-  assert.deepEqual(tiles.map(t=>t.slot.image.src),['bluearchive.png','wuwa.png','epicseven.png','nikke.png'])
-  const {slot} = tiles[2]
-  slot.image.onerror()
-  assert.equal(slot.image.src,'epicseven.webp')
-  slot.image.onerror()
-  assert.equal(slot.textContent,'✦')
-  console.log(count,'page heads and game image selection passed')
-})
+vm.runInContext(script, ctx)
+assert.match(ctx.marketGameIcon({ imageUrl: '/icon.png', artImageUrl: '/art.png' }), /src="\/icon.png".*art.png/)
+assert.equal(ctx.marketGameIcon({ emoji: '🍪' }), '🍪')
+assert.equal(ctx.marketGameIcon({ imageUrl: 'javascript:bad' }), '🎮')
+assert(ctx.matchesListing({ game: { nameKo: '블루 아카이브' } }, '블루아카이브'))
+console.log(count, 'page heads and game image selection passed')

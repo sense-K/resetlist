@@ -7,7 +7,7 @@ body {
   --e7-text:var(--ink);
   background-color:var(--bg);
 }
-body:not(:has(.auth-wrap,#room)) {
+body:not(.market-page):not(:has(.auth-wrap,#room)) {
   background-image:radial-gradient(ellipse at 80% 0,#deebff,transparent 65%),linear-gradient(165deg,#eaf5ff,transparent 60%);
   background-size:100% 460px;
   background-repeat:no-repeat;

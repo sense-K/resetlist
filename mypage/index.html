@@ -1,67 +1,42 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="UTF-8">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="shortcut icon" href="/favicon.svg">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="google-adsense-account" content="ca-pub-2411291444354261">
-  <title>마이페이지 | 리세리스트</title>
-  <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/css/style.css">
-  <style>
-    .redirect-wrap {
-      max-width: 480px; margin: 0 auto; padding: 100px 20px;
-      min-height: calc(100vh - 60px - 160px);
-      text-align: center; color: #888; font-size: 14px; line-height: 1.8;
-    }
-    .redirect-wrap a { color: #111; font-weight: 700; }
-  </style>
-<link rel="stylesheet" href="/css/pages.css">
-</head>
-<body>
-<div id="navbar"></div>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-adsense-account" content="ca-pub-2411291444354261" />
+    <title>판매자 센터 | 리세리스트</title>
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/pages.css" />
+    <link rel="stylesheet" href="/css/home.css" />
+    <link rel="stylesheet" href="/css/seller.css" />
+    <link rel="stylesheet" href="/css/shop-settings.css" />
+    <link rel="stylesheet" href="/css/studio.css" />
+  </head>
+  <body class="market-page">
+    <div id="navbar"></div>
+    <main class="market-ui desk" data-page="mypage">
+      <section id="dashboard" aria-live="polite">불러오는 중이에요.</section>
+    </main>
+    <div id="footer"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/config.js"></script>
+    <script src="/js/account-cards.js"></script>
+    <div class="shop-modal-overlay" id="shop-settings-modal" onclick="if(event.target===this) mgrCloseSettings()">
+      <div class="shop-modal" role="dialog" aria-modal="true" aria-label="상점 설정">
+        <div class="shop-modal-header">
+          <h3>⚙ 상점 설정</h3>
+          <button class="shop-modal-close" onclick="mgrCloseSettings()" aria-label="닫기">✕</button>
+        </div>
+        <div class="shop-modal-body" id="shop-settings-body"><div class="loading">불러오는 중...</div></div>
+      </div>
+    </div>
 
-<div class="redirect-wrap" id="redirect-content">
-  <div class="loading">이동 중...</div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script>
-  document.getElementById('navbar').innerHTML = renderNavbar()
-  loadAndRenderGameUI(null)
-
-  // 마이페이지는 /shop/{username} (내 상점)으로 통합됨.
-  // 이 페이지는 옛 북마크/외부링크 호환을 위한 리다이렉트 스텁.
-  async function init() {
-    try {
-      const { data: { session } } = await db.auth.getSession()
-      if (!session) {
-        window.location.replace('/auth/?next=/mypage/')
-        return
-      }
-      const { data: user } = await db.from('User')
-        .select('username')
-        .eq('id', session.user.id)
-        .single()
-
-      if (user?.username) {
-        window.location.replace('/shop/' + encodeURIComponent(user.username))
-        return
-      }
-
-      document.getElementById('redirect-content').innerHTML =
-        '<div>상점 정보를 찾을 수 없어요.<br><br>새로고침해도 계속되면 문의해주세요.<br><br><a href="/contact/">문의하기 →</a></div>'
-    } catch (e) {
-      console.error(e)
-      document.getElementById('redirect-content').innerHTML =
-        '<div>오류가 발생했어요. 새로고침 해주세요.</div>'
-    }
-  }
-
-  init()
-</script>
-<div id="footer"></div>
-</body>
+    <script src="/js/shop-actions.js"></script>
+    <script src="/js/shop-sales.js"></script>
+    <script src="/js/studio.js"></script>
+    <script src="/js/dashboard.js"></script>
+  </body>
 </html>

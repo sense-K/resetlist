@@ -5,14 +5,14 @@ create table test_net._http_response(id bigint,status_code int,content text);
 create sequence test_net.requests;
 create function test_net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$select nextval('test_net.requests')$$;
 create table fixture."Listing"(id text primary key,"createdAt" timestamptz default now(),"bumpedAt" timestamptz,"userId" text, "gameId" text,"serverId" text,"updatedAt" timestamptz,images jsonb,description text,type text,"isAlwaysOn" boolean,stock int,status text default 'active',price int,"kakaoOpenChatUrl" text,"contactInfo" text,"autoCompletedAt" timestamptz);
-create table fixture."User"(id text primary key,nickname text,"tradeCount" int default 0);
+create table fixture."User"(id text primary key,nickname text,username text,"tradeCount" int default 0);
 create table fixture."Game"(id text,"nameKo" text);
 create table fixture."Server"(id text,"gameId" text,"nameKo" text);
 create table fixture."Trade"(id text primary key,"listingId" text,"buyerId" text,"sellerId" text,type text,status text,"createdAt" timestamptz,"completedAt" timestamptz);
 create table fixture."Review"("reviewerId" text,"listingId" text,"sellerId" text,rating int);
 create table fixture."ListingCharacter"("listingId" text,"characterId" text,count int);
 create table fixture."ListingCurrency"("listingId" text,"currencyId" text,amount bigint);
-create table fixture.objects(name text,bucket_id text);
+create table fixture.objects(name text,bucket_id text,updated_at timestamptz default now());
 -- MIGRATION
 insert into fixture."Listing"(id,"userId",stock,status,price) values('a','s',1,'active',30000),('b','s',2,'active',40000);
 insert into fixture."User"(id,nickname) values('s','Seller'),('x','X'),('y','Y');
@@ -96,7 +96,7 @@ begin
  assert (select count(*)=1 from rltest.messages where room=a and body='retry');
  photo:=a::text||'/x/image.jpg';
  assert fixture.rl_photo_allowed(photo,true);
- insert into fixture.objects values(photo,'rl-images');
+ insert into fixture.objects(name,bucket_id) values(photo,'rl-images');
  perform fixture.act('x',a,'photo',photo);
  perform fixture.act('x',a,'block');
  perform fixture.reject('s',a,'message','blocked');
@@ -251,3 +251,67 @@ begin
  perform fixture.act('x',r,'receive');
 end $$;
 select 'ok' as flow, count(*) as events from rltest.messages;
+
+-- Private costs are frozen on completion. Public shop visits can only be read by the seller.
+do $$
+declare item text;
+begin
+ update fixture."User" set username='sun' where id='s';
+ perform set_config('rltest.actor','s',true);
+ select id into item from fixture."Listing" where "userId"='s' limit 1;
+ assert fixture.rl_set_cost(item,1000);
+ assert fixture.rl_inventory()->item->>'cost'='1000';
+ insert into fixture."Trade"(id,"sellerId","buyerId","listingId",status,"completedAt","dealPrice") values('test_cost','s','x',item,'completed',now(),4000);
+ assert fixture.rl_set_cost(item,2000);
+ assert exists(select from jsonb_array_elements(fixture.rl_sales()) t where t->>'id'='test_cost' and t->>'cost'='1000');
+ assert fixture.rl_sale_cost('test_cost',1100);
+ perform fixture.rl_visit_shop('sun');
+ assert fixture.rl_shop_days()='{}';
+ perform set_config('rltest.actor','x',true);
+ assert not fixture.rl_set_cost(item,5);
+ assert not fixture.rl_sale_cost('test_cost',0);
+ assert not (fixture.rl_inventory() ? item);
+ assert not exists(select from jsonb_array_elements(fixture.rl_sales()) t where t->>'id'='test_cost');
+ perform fixture.rl_visit_shop('sun');
+ assert fixture.rl_shop_days()='{}';
+ perform set_config('rltest.actor','s',true);
+ assert fixture.rl_shop_days()->>((now() at time zone 'Asia/Seoul')::date)::text='1';
+ assert not has_function_privilege('anon','fixture.rl_shop_days()','execute');
+ assert not has_function_privilege('anon','fixture.rl_set_cost(text,integer)','execute');
+ assert not has_function_privilege('anon','fixture.rl_sale_cost(text,integer)','execute');
+ assert fixture.rl_banner_version('s') is null;
+ insert into fixture.objects(name,bucket_id) values('s/banner.webp','rl-banners');
+ assert fixture.rl_banner_version('s')>0;
+end $$;
+
+-- Test bucket boundaries even with a permissive existing storage policy.
+alter table fixture.objects enable row level security;
+grant usage on schema fixture to authenticated,anon;
+grant select,insert,update,delete on fixture.objects to authenticated,anon;
+create policy legacy_open on fixture.objects using(true) with check(true);
+set local role authenticated;
+select set_config('rltest.actor','x',true);
+do $$
+begin
+ assert not exists(select from fixture.objects where bucket_id='rl-banners' and name='s/banner.webp');
+ begin
+  insert into fixture.objects(name,bucket_id) values('s/banner.webp','rl-banners');
+  assert false;
+ exception when insufficient_privilege then null; end;
+ insert into fixture.objects(name,bucket_id) values('x/banner.webp','rl-banners');
+ update fixture.objects set updated_at=now() where name='x/banner.webp';
+ assert found;
+ delete from fixture.objects where name='x/banner.webp';
+ assert found;
+ delete from fixture.objects where name='s/banner.webp';
+ assert not found;
+end $$;
+set local role anon;
+do $$
+begin
+ begin
+  insert into fixture.objects(name,bucket_id) values('x/banner.webp','rl-banners');
+  assert false;
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;

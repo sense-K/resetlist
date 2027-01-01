@@ -1,0 +1,133 @@
+.shopfront .shophero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  color: white;
+  margin-top: 23px;
+  border-radius: 23px;
+  padding: 36px 39px;
+  background: #25358a;
+  min-height: 274px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+}
+.shopfront .shopcover,
+.shophero:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  object-position: 50% 50%;
+}
+.shophero:before {
+  content: '';
+  background: linear-gradient(90deg, #0b1335cf, #0b173789 34%, transparent 66%);
+  z-index: -1;
+}
+.shopfront h1,
+.shopfront .shophero p {
+  max-width: 55%;
+  margin: 0;
+  color: white;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 5px #05143e85;
+  white-space: pre-line;
+}
+.shopfront .shophero p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.shopactions {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.shopfront .shopactions button,
+.shopactions a {
+  display: inline-flex;
+  background: #23336466;
+  color: white;
+  border: 1px solid #ffffff99;
+  backdrop-filter: blur(8px);
+  font-size: 14px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-weight: 730;
+}
+.shopfront #ask,
+.shopactions a {
+  background: white;
+  color: #273a7d;
+}
+.shopfront .choices a {
+  display: grid;
+  gap: 5px;
+  padding: 14px 6px;
+  border-bottom: 1px solid #e4eaf8;
+  overflow-wrap: anywhere;
+}
+.shopfront .choices a:hover {
+  color: var(--blue);
+}
+.shopfront #inquiry {
+  max-height: 80dvh;
+}
+.shopfront #inquiry .row {
+  justify-content: space-between;
+}
+.shopfront #offers .empty {
+  grid-column: 1/-1;
+}
+@media (max-width: 710px) {
+  .shopfront .shophero {
+    min-height: 200px;
+    padding: 18px 15px;
+    border-radius: 17px;
+    margin-top: 14px;
+  }
+  .shophero:before {
+    background: linear-gradient(90deg, #0b153ee6, #0b173780 48%, transparent 88%);
+  }
+  .shopfront .shopcover {
+    object-position: 70% 50%;
+  }
+  .shopfront .shophero p {
+    font-size: 13px;
+    max-width: 65%;
+  }
+  .shopfront .shophero h1 {
+    font-size: 28px;
+    max-width: 82%;
+  }
+  .shopfront .shopactions button,
+  .shopactions a {
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .shopfront .title {
+    display: block;
+  }
+  .shopfront .controls {
+    display: flex;
+    margin-top: 12px;
+    gap: 8px;
+  }
+  .shopfront .controls .search {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  .shopfront .controls .sort {
+    background: white;
+    border: 1px solid var(--border);
+    padding: 0 12px;
+    min-width: 100px;
+    justify-content: space-between;
+  }
+}

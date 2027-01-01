@@ -1,115 +1,422 @@
-.guild-home { background:#fff; }
-.guild { --gutter:clamp(14px,4vw,38px); color:var(--ink); }
-.guild-hero {
-  background:linear-gradient(0deg,#fff,transparent 13%),
-    linear-gradient(90deg,#eff7ff 0%,transparent 53%),
-    url(/img/guild/sky.webp) center 32% / cover;
-  overflow:hidden;
+@font-face{font-family:Pretendard;src:url(/fonts/pretendard.woff2) format("woff2");font-weight:100 900;font-display:swap}
+body.market-page{background:linear-gradient(180deg,#edf4ff,#f6f8ff 620px);font-family:Pretendard,sans-serif}
+.market-ui{--blue:#334fff;--muted:#73819d;--border:#dce4f4;color:#122044;font-size:15px;font-weight:500;line-height:1.45;letter-spacing:-.035em;min-height:65vh;padding-bottom:40px}
+.market-ui [hidden]{display:none!important}
+.market-ui a.action{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.market-ui .post-card{display:block}
+.market-ui .post-card-link{display:block;min-width:0}
+.market-ui .post-card .fav{position:absolute}
+.market-ui .fav svg{pointer-events:none}
+
+.market-ui .single .face img{object-fit:contain}
+.market-ui .face{display:grid;place-items:center;min-width:0;overflow:hidden;color:#233c69;font-size:12px}
+
+.market-ui .face img[hidden]{display:none}
+.market-ui .info b,.market-ui .info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.market-ui .info img,.market-ui time{flex:none}
+.market-ui .filters{scrollbar-width:thin;scrollbar-color:#c1cdf4 transparent;padding-bottom:6px}
+.market-ui .filters::-webkit-scrollbar{display:block;height:5px}
+.market-ui .filters::-webkit-scrollbar-thumb{background:#c1cdf4;border-radius:4px}
+.market-ui .stock{position:absolute;bottom:4px;right:4px;color:#fff;background:#172b53c9;padding:2px 5px;font-size:12px;border-radius:6px}
+.market-ui dialog{margin:auto}
+.market-ui .empty a{display:inline-flex;margin-top:12px;color:var(--blue)}
+.market-ui .load-more{display:flex;margin:0 auto 20px}
+.market-ui button, .market-ui input, .market-ui select{color:inherit;font:inherit;letter-spacing:inherit;border:0;background:none;padding:0}
+.market-ui button, .market-ui select{cursor:pointer;font-weight:670}
+.market-ui button{display:inline-flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap}
+.market-ui button:hover{color:var(--blue)}
+.market-ui svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.market-ui h1, .market-ui h2, .market-ui h3, .market-ui p{margin:0}
+.market-ui{width:min(1184px,92%);margin:auto}
+.market-ui .row, .market-ui .filters, .market-ui .info, .market-ui .price, .market-ui .title, .market-ui .search, .market-ui .controls{display:flex;align-items:center}
+.market-ui .market-hero{position:relative;isolation:isolate;margin-top:24px;overflow:hidden;border-radius:24px;background:#eef7ff;box-shadow:0 6px 25px #456dc309,inset 0 0 0 1px #cddfff;padding:31px 44px 32px}
+.market-ui .market-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#edf7ff 0%,#e9f5ff 23%,#e9f5ffee 30%,#e9f5ff00 56%),url(/img/guild/sky.webp) right 28% / 82% auto no-repeat;z-index:-1;border:1px solid #d3e3ff;border-radius:inherit}
+.market-ui .tag{font-size:14px;display:flex;gap:6px;align-items:center;color:#2451ec;font-weight:800}
+.market-ui .tag svg{fill:#3659ff;stroke:none}
+.market-ui h1{font-size:40px;letter-spacing:-.057em;line-height:1.23;font-weight:875;margin:9px 0 6px}
+.market-ui h1 span{color:#304bff;position:relative;white-space:nowrap}
+.market-ui h1 svg{position:absolute;left:1%;bottom:-5px;width:101%;height:11px;fill:#83cdff;stroke:none;z-index:-1}
+.market-ui .market-hero p{font-size:16px;color:#43577b;font-weight:560}
+.market-ui .primary{background:linear-gradient(110deg,#2658ff,#4144fd);color:white;font-size:16px;font-weight:760;gap:9px;border-radius:13px;padding:14px 20px;box-shadow:0 6px 12px #294dff21}
+.market-ui .market-hero .primary{margin-top:22px}
+.market-ui .primary:hover{color:white;filter:brightness(1.09)}
+.market-ui .primary svg:last-child{margin-left:4px;width:18px}
+.market-ui .title{margin:32px 0 16px;gap:12px}
+.market-ui h2{font-size:26px;line-height:1.3;letter-spacing:-.05em;font-weight:850;display:flex;gap:12px;align-items:center}
+.market-ui h2:before{content:"";display:block;background:#3452ff;width:7px;height:24px;border-radius:1px;transform:skewX(-22deg);margin-left:5px}
+.market-ui .controls{margin-left:auto;gap:9px;font-size:14px}
+.market-ui .box{background:white;border:1px solid #d7e1f3;border-radius:12px;height:42px;padding:0 14px;display:flex;align-items:center;gap:8px;color:#344567}
+.market-ui .search{width:262px;color:#7587aa}
+.market-ui .search input{flex:1;min-width:0;color:#243456;outline:0}
+.market-ui .search:focus-within{border-color:#607cff}
+.market-ui .search input::placeholder{color:#8795af}
+.market-ui .sort{position:relative;gap:12px;font-weight:660}
+.market-ui .sort select{inset:0;position:absolute;opacity:0;width:100%}
+.market-ui .sort svg{width:15px}
+.market-ui .sort:focus-within{outline:2px solid #3659ff}
+.market-ui .filters{gap:9px;margin:0 0 20px;overflow-x:auto;scrollbar-width:thin}
+.market-ui .filters button{background:white;border:1px solid var(--border);border-radius:28px;padding:0 16px 0 10px;color:#41516f;height:41px;font-size:14px}
+.market-ui .filters button:hover, .market-ui .box:hover{border-color:#819bff}
+.market-ui .filters button:first-child{padding-left:16px}
+.market-ui .filters button.active, .market-ui .box.active, .market-ui .opt.active{background:var(--blue);color:white;border-color:var(--blue)}
+.market-ui .filters img, .market-ui .info img{width:24px;height:24px;border-radius:7px}
+.market-ui .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 18px;padding-bottom:36px}
+.market-ui .post-card{min-width:0;background:white;border-radius:18px;border:1px solid #dfe6f5;box-shadow:0 4px 14px #2b4a8908;position:relative;padding:15px 16px 14px;cursor:pointer;transition:.18s}
+.market-ui .post-card:hover{border-color:#afbeff;box-shadow:0 6px 20px #254cca13;transform:translateY(-2px)}
+.market-ui .info{gap:7px;font-size:14px;font-weight:760}
+.market-ui .info span{color:#7886a1;font-weight:520;font-size:13px}
+.market-ui .info span:before{content:"·";margin-right:6px}
+.market-ui .info time{margin-left:auto;font-weight:500;font-size:12px;color:#7886a1}
+.market-ui .pics{display:flex;position:relative;overflow:hidden;border-radius:11px;aspect-ratio:2.88;margin:13px 0 14px;background:white;isolation:isolate}
+.market-ui .face{flex:1;position:relative;overflow:hidden;clip-path:polygon(13% 0,100% 0,87% 100%,0 100%);margin-left:-4%;background:linear-gradient(145deg,var(--bg),#fff6)}
+.market-ui .face:first-child{margin-left:0;clip-path:polygon(0 0,100% 0,87% 100%,0 100%)}
+.market-ui .face:last-child{clip-path:polygon(13% 0,100% 0,100% 100%,0 100%)}
+.market-ui .face img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;left:50%;transform:translateX(-50%)}
+.market-ui .desc{display:flex;align-items:center;gap:7px;line-height:1.35}
+.market-ui .desc strong{font-size:15px;font-weight:670;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;letter-spacing:-.035em}
+.market-ui .kind{padding:3px 6px;background:#eef3ff;color:#3255e9;font-size:12px;font-weight:740;border-radius:6px;flex:none}
+.market-ui .kind.stone{color:#7950cf;background:#f3edff}
+.market-ui .price{justify-content:space-between;margin-top:9px;font-size:23px;font-weight:840;line-height:1.35;letter-spacing:-.035em}
+.market-ui .price small{font-size:.8em;font-weight:750;margin-left:1px}
+.market-ui .fav{color:#a5b2ca;font-size:17px;padding:3px;margin-right:-3px}
+.market-ui .fav.on{color:#ff527f}
+.market-ui .fav.on svg{fill:currentColor}
+.market-ui .empty{grid-column:1/-1;text-align:center;padding:60px;background:white;border-radius:18px}
+.market-ui .empty button{color:var(--blue);display:flex;margin:20px auto 0}
+.market-ui dialog{padding:26px;border-radius:21px;border:none;background:white;color:inherit;width:min(92%,450px);box-shadow:0 15px 50px #12205020}
+.market-ui dialog::backdrop{background:#0a183e62}
+.market-ui dialog h3{font-size:21px;font-weight:800;margin-right:auto}
+.market-ui dialog p{margin:16px 0;color:#576888;line-height:1.65;word-break:keep-all}
+.market-ui dialog .primary{width:100%;margin-top:18px;padding:12px}
+.market-ui .label{display:block;margin:20px 0 9px;font-weight:730}
+.market-ui .opt{border:1px solid var(--border);padding:9px 14px;border-radius:11px;margin:0 6px 6px 0}
+.market-ui dialog input[type=number]{width:45%;padding:10px;border:1px solid var(--border);border-radius:10px}
+.market-ui dialog .row{justify-content:space-between}
+.market-ui dialog .fav{margin-left:8px}
+.market-ui .reset{color:var(--blue);margin-right:18px}
+
+@media(max-width:1150px){.market-ui .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.market-ui .market-hero:before{background-size:100%,88% auto;background-position:0,right 25%}
+.market-ui h1{font-size:34px}
+.market-ui .market-hero{padding:26px 32px}
+.market-ui .market-hero p{font-size:14px}
 }
-.guild-intro {
-  width:min(100%,1180px); margin:auto; min-height:clamp(395px,41vw,540px);
-  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
-  padding:50px var(--gutter) 86px;
+@media(max-width:880px){.market-ui .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.market-ui .search{width:215px}
+.market-ui .market-hero:before{background-size:100%,95% auto;background-position:0,right 26%}
+.market-ui .market-hero p{width:240px;word-break:keep-all}
+.market-ui .market-hero{padding:24px}
+.market-ui .market-hero .primary{margin-top:16px;font-size:14px;padding:11px 15px}
+.market-ui h1{font-size:30px}
 }
-.guild-fee { color:#204bd1; background:#d5e9ff; border-radius:30px; padding:7px 14px; font-size:16px; font-weight:800; }
-.guild h1,.guild h2,.guild-tools a,.guild-buttons a,.guild-tiles a {
-  font-family:var(--display); font-weight:400; letter-spacing:-.035em;
+@media(max-width:710px){.market-ui{width:calc(100% - 32px)}
+.market-ui .market-hero{margin-top:15px;padding:19px;border-radius:17px}
+.market-ui .market-hero:before{background:linear-gradient(90deg,#eaf5ff 0%,#eaf5ffed 28%,#eaf5ff96 44%,#eaf5ff00 68%),url(/img/guild/sky.webp) 61% 33% / auto 147% no-repeat;background-position:0,right -32px top 32%}
+.market-ui .tag{font-size:11px;gap:4px}
+.market-ui h1{font-size:25px;margin:6px 0 7px;line-height:1.15}
+.market-ui h1 span{display:block;width:fit-content}
+.market-ui h1 svg{bottom:-4px;height:8px}
+.market-ui .market-hero p{font-size:12px;width:151px;line-height:1.35}
+.market-ui .market-hero .primary{margin-top:13px;font-size:13px;padding:9px 12px;border-radius:10px;gap:6px}
+.market-ui .title{margin:23px 0 11px;display:grid;grid-template-columns:1fr auto;gap:12px 8px}
+.market-ui h2{font-size:21px;gap:9px}
+.market-ui h2:before{width:5px;height:19px;margin-left:4px}
+.market-ui .controls{display:contents}
+.market-ui .box{font-size:13px;height:38px;border-radius:10px;padding:0 11px;gap:6px}
+.market-ui .search{width:100%;min-width:0;grid-column:1;grid-row:2}
+.market-ui .sort{grid-column:2;grid-row:1;background:none;border:0;height:auto;padding:0;justify-content:flex-end}
+.market-ui .filters{margin:0 -16px 14px;padding:0 16px;gap:6px}
+.market-ui .filters button{font-size:12px;padding:0 11px 0 7px;height:34px;gap:5px}
+.market-ui .filters button:first-child{padding-left:11px}
+.market-ui .filters img, .market-ui .info img{width:20px;height:20px;border-radius:6px}
+.market-ui .grid{gap:11px 9px}
+.market-ui .post-card{border-radius:14px;padding:10px}
+.market-ui .info{font-size:12px;gap:5px}
+.market-ui .info span{display:none}
+.market-ui .desc{position:relative}
+.market-ui .desc:after{content:attr(data-server);position:absolute;top:3px;left:44px;color:#7786a1;font-size:10.5px}
+.market-ui .info time{font-size:10px}
+.market-ui .pics{margin:10px 0;aspect-ratio:2.45;border-radius:8px}
+.market-ui .desc{display:block}
+.market-ui .kind{display:inline-block;font-size:10px;padding:2px 5px}
+.market-ui .desc strong{display:block;font-size:12px;margin-top:5px}
+.market-ui .price{font-size:18px;margin-top:5px}
+.market-ui .fav{font-size:14px}
+.market-ui .empty{padding:30px 5px}
 }
-.guild h1 { margin:25px 0 42px; font-size:clamp(50px,5.5vw,78px); line-height:1.08; }
-.guild h1 span { position:relative; }
-.guild h1 span::before {
-  content:''; position:absolute; width:96%; height:12%; bottom:2%; left:1%;
-  border-radius:100%; border-top:5px solid #61acff; transform:rotate(-3deg);
-}
-.guild h1 span::after { content:'✦'; position:absolute; color:#ffcb44; font:normal .55em/1 sans-serif; top:14%; margin-left:.14em; }
-.guild-buttons { display:flex; gap:12px; }
-.guild-buttons a {
-  display:flex; align-items:center; justify-content:center; gap:.5em; border-radius:13px;
-  background:var(--blue-fill); color:white; font-size:21px; min-width:172px;
-  padding:16px 16px 12px; box-shadow:0 5px 15px #3558e521;
-}
-.guild-buttons a+a { background:#fffffff0; color:var(--ink); border:1.5px solid #3c53ff; }
-.guild-buttons a span { font:700 .85em/1 sans-serif; margin:-4px -10px 0 0; }
-.guild-tools,.guild-games,.guild-heading,#guild-latest { width:min(calc(100% - 2 * var(--gutter)),1080px); margin-inline:auto; }
-.guild-games .guild-heading { width:100%; }
-.guild-tools {
-  position:relative; display:grid; grid-template-columns:repeat(3,1fr); margin-top:-44px;
-  padding:12px 0; background:white; border:1px solid #e5efff; border-radius:22px;
-  box-shadow:0 8px 27px #3665c21f;
-}
-.guild-tools a { display:flex; align-items:center; justify-content:center; gap:14px; position:relative; font-size:22px; }
-.guild-tools a+a::before { content:''; position:absolute; left:0; height:70%; top:15%; width:1px; background:#dfe8fc; }
-.guild-tools i,.guild-tiles i,.guild-buttons a { transition:transform .18s; }
-@media(hover:hover){
-  .guild-tools a:hover i,.guild-tiles a:hover i,.guild-buttons a:hover { transform:translateY(-4px); }
-}
-.guild-games { padding:36px 0; }
-.guild-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
-.guild h2 { font-size:28px; line-height:1.25; padding-top:.17em; }
-.guild h2::before { content:''; display:inline-block; background:linear-gradient(#508bff,#2e48fa); width:.21em; height:.78em; transform:skew(-28deg); margin:0 .45em 0 .18em; }
-.guild-heading a { font-size:15px; font-weight:700; color:#324df5; padding:10px 0 10px 8px; }
-.guild-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; }
-.guild-tiles a { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:18px; }
-.guild-tiles i { position:relative; display:grid; place-items:center; width:48px; aspect-ratio:1; border-radius:22%; overflow:hidden; background:#edf3ff; font-style:normal; color:var(--primary); box-shadow:var(--shadow-card); }
-.guild-tiles img { position:absolute; inset:0; margin:auto; max-width:100%; max-height:100%; width:auto; height:auto; border-radius:inherit; }
-.guild-feed { background:linear-gradient(#f1f5ff,#fafcff); padding:26px 0 38px; }
-#guild-latest { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; font-size:14px; }
-#guild-latest a { background:white; display:flex; align-items:center; gap:12px; padding:14px; border-radius:17px; box-shadow:0 3px 16px #3146710c; }
-#guild-latest a:hover { box-shadow:0 3px 16px #345cef25; }
-#guild-latest img { width:64px; height:64px; border-radius:13px; object-fit:cover; }
-#guild-latest div { flex:1; min-width:0; }
-#guild-latest div>* { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#guild-latest span,#guild-latest small { display:inline-block; max-width:54%; vertical-align:top; font-size:12px; font-weight:700; padding:2px 6px; border-radius:5px; background:#e1eaff; color:#2d47da; }
-#guild-latest small { max-width:40%; color:#58637e; background:#f2f4fa; margin-left:4px; }
-#guild-latest small:empty { display:none; }
-#guild-latest b { display:block; margin-top:4px; }
-#guild-latest strong { font-size:19px; letter-spacing:-.05em; }
-.guild-home .update-notice-section { background:white; }
-.guild-home .update-card,.guild-home .home-seo-item { border-radius:18px; border:1px solid #dee8ff; }
-.guild-home .home-seo-section { background:var(--bg); }
-.guild-home .site-footer { margin-top:0; }
-@media(min-width:1400px){
-  .guild-hero { background:linear-gradient(0deg,#fff,transparent 13%),linear-gradient(90deg,#eef7ff calc(50% - 320px),transparent 52%,transparent calc(50% + 560px),#e8f4ff calc(50% + 700px)), url(/img/guild/sky.webp) center 32% / 1400px auto no-repeat; }
-}
-@media(max-width:900px){
-  .guild-buttons { flex-direction:column; }
-  .guild-tools a { font-size:19px; gap:6px; }
-  #guild-latest { grid-template-columns:1fr; }
-}
-@media(max-width:660px){
-  .guild { --gutter:3.1vw; }
-  .guild-hero { background:linear-gradient(0deg,#fff,transparent 12%),radial-gradient(ellipse 53% 60% at 10% 54%,#fff 38%,transparent 92%),url(/img/guild/sky.webp) 66% center / cover; }
-  .guild-intro { min-height:0; height:89vw; padding:3vw var(--gutter) 5vw; }
-  .guild-fee { padding:1vw 2vw; font-size:3.05vw; }
-  .guild h1 { font-size:7.8vw; line-height:1.14; margin:3.2vw 0 5.5vw; }
-  .guild h1 span::before { border-width:1vw; }
-  .guild-buttons { gap:2vw; }
-  .guild-buttons a { min-width:34vw; min-height:42px; padding:2.5vw 2vw 1.6vw; border-radius:2vw; font-size:4.1vw; }
-  .guild-tools { margin-top:-8vw; border-radius:4vw; padding:1.3vw 0 2vw; }
-  .guild-tools a { flex-direction:column; font-size:4vw; gap:0; }
-  .guild-tools .guild-icon { width:18vw; }
-  .guild-games { padding:4vw 0 5vw; }
-  .guild-heading { margin-bottom:1.3vw; }
-  .guild h2 { font-size:5vw; }
-  .guild-heading a { font-size:3.5vw; }
-  .guild-tiles { gap:2vw; }
-  .guild-tiles a { gap:1.8vw; font-size:clamp(11px,3.45vw,15px); white-space:nowrap; }
-  .guild-tiles i { width:44px; }
-  .guild-feed { padding:3vw 0 6vw; }
-  #guild-latest { gap:9px; font-size:clamp(13px,3.6vw,16px); }
-  #guild-latest a { padding:10px; gap:9px; border-radius:14px; }
-  #guild-latest img { width:14vw; height:14vw; }
-  #guild-latest strong { font-size:4.3vw; }
-  #guild-latest span,#guild-latest small { font-size:11px; }
-}
-@media(min-width:761px){
-  .guild-tiles a { flex-direction:row; justify-content:center; gap:14px; padding:14px 8px; border-radius:18px; background:#f5f8ff; border:1px solid #e1eaff; }
-  .guild-tiles a:hover { border-color:#abc3ff; background:#ecf3ff; }
+@media(min-width:465px) and (max-width:710px){.market-ui .market-hero:before{background-position:0,right 29%;background-size:100%,auto 157%;background-color:#eaf5ff}
+.market-ui .market-hero p{width:190px}
+}@media(max-width:380px){.market-ui{width:calc(100% - 24px)}
+.market-ui .filters{margin-left:-12px;margin-right:-12px;padding:0 12px}
+.market-ui .info time{display:none}
+.market-ui .market-hero{padding:15px}
+.market-ui .market-hero:before{background-position:0,right -53px top 32%}
+.market-ui .market-hero p{width:148px}
+.market-ui .post-card{padding:8px}
 }
 
-.guild-reading { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:min(calc(100% - 2 * var(--gutter)),1080px); margin:22px auto; }
-.guild-reading a { padding:18px 22px; border:1px solid #d9e5ff; border-radius:18px; background:linear-gradient(110deg,#fff,#e3eeff); font:400 clamp(16px,2vw,22px)/1.35 var(--display); color:var(--ink); word-break:keep-all; }
-.guild-reading a+a { background:linear-gradient(110deg,#fff,#efeaff) }
-.guild-reading a:hover { border-color:var(--primary); }
-.guild-reading span { display:block; font:700 13px/1.8 sans-serif; color:#405ae4; }
-@media(max-width:520px) { .guild-reading{gap:8px}.guild-reading a{padding:12px;font-size:14px}.guild-reading span{font-size:11px} }
+.market-ui button:focus-visible{outline:3px solid #8cbaff;outline-offset:2px}
+.market-ui .head{position:relative;isolation:isolate;overflow:hidden;border:1px solid #d2e1ff;border-radius:23px;background:#edf6ff;padding:30px 38px 31px;margin-top:24px}
+.market-ui .head:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#edf7ff 0%,#eaf4ff 32%,#e8f4ffb3 47%,#e9f5ff00 61%),url(/img/guild/sky.webp) right 27%/73% auto no-repeat}
+.market-ui .head h1, .market-ui .buyer h1{margin:0;font-size:35px;font-weight:865;letter-spacing:-.052em}
+.market-ui .identity{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:16px;font-weight:745;color:#1c3055}
+.market-ui .identity :is(button,a){font-size:14px;gap:5px;color:#455d83}
+.market-ui .identity :is(button,a):hover{color:#2346fe}
+.market-ui .identity :is(button,a) svg{width:16px}
+.market-ui .identity .line{width:1px;background:#becde5;height:13px;margin:0 5px}
+.market-ui .rating{display:flex;align-items:center;gap:4px;color:#384a67;font-size:14px}
+.market-ui .rating svg{fill:#ffbe21;stroke:#f7ac09;width:15px}
+.market-ui .partner{display:flex;align-items:center;border:1px solid #ffe29c;background:#fff1cd;color:#985506;padding:2px 8px;font-size:12px;border-radius:30px;gap:4px}
+.market-ui .partner svg{width:14px}
+.market-ui .actions{margin-top:23px;display:flex;gap:10px;align-items:center}
+.market-ui .actions :is(button,a), .market-ui .headbtn{font-weight:740;letter-spacing:-.03em;padding:0 18px;border-radius:12px;font-size:15px;min-height:46px}
+.market-ui .actions .primary svg:last-child, .market-ui .headbtn svg:last-child{margin:0;width:19px}
+.market-ui .second{background:#fff;border:1px solid #d3e0f7;box-shadow:0 2px 6px #274e8707;color:#2941a7}
+.market-ui .dot{display:inline-grid;place-items:center;border-radius:20px;background:var(--blue);color:white;font-size:11px;min-width:18px;height:18px;padding:0 4px;font-weight:750}
+.market-ui .notice{margin-top:17px;padding:16px 22px;display:flex;align-items:center;gap:16px}
+.market-ui .paper{border:1px solid #dce5f7;background:white;box-shadow:0 4px 14px #2b4a8906;border-radius:17px}
+.market-ui .tool{background:url(/img/guild/tools.webp) center/300% auto no-repeat;width:56px;aspect-ratio:1;flex:none;display:block;mix-blend-mode:multiply}
+.market-ui .store{background-position:left center}
+.market-ui .wings{background-position:right center}
+.market-ui .notice strong{display:block;color:#172953;line-height:1.4;font-size:17px;font-weight:760}
+.market-ui .notice strong em{color:var(--blue);font-style:normal}
+.market-ui .notice p{display:block;font-size:14px;color:#617292;margin-top:3px;word-break:keep-all}
+.market-ui .notice :is(button,a), .market-ui .minor{font-size:14px;padding:11px 15px;background:#eef3ff;color:#294bf9;border-radius:11px;font-weight:730;gap:6px}
+.market-ui .notice :is(button,a){margin-left:auto}
+.market-ui .notice :is(button,a):hover, .market-ui .minor:hover{background:#e1eaff}
+.market-ui.desk{padding-bottom:80px}
+.market-ui.desk .title{margin:30px 0 17px}
+.market-ui.desk .title h2{font-size:25px}
+.market-ui .switches{display:flex;gap:8px;align-items:center}
+.market-ui .switches button{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 16px;border-radius:24px;background:#fff;color:#4f6080;border:1px solid #d9e3f5;font-size:14px}
+.market-ui .switches button span{font-size:13px;font-weight:720;color:#7989a6}
+.market-ui .switches button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.market-ui .switches button.active span{color:#fff}
+.market-ui .switches button:hover{border-color:#8b9dff}
+.market-ui .groupline{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.market-ui.desk .box{height:40px}
+.market-ui.desk .search{width:232px}
+.market-ui.desk .sort{justify-content:space-between;min-width:118px}
+.market-ui .mine .info time{font-size:12px}
+.market-ui .mine .price{margin-top:10px}
+.market-ui .status{display:inline-flex;align-items:center;gap:5px;color:#127c63;background:#e5f9ef;font-size:12px;font-weight:730;letter-spacing:-.025em;padding:5px 9px;border-radius:8px;line-height:1.23}
+.market-ui .s1{background:#fff3d9;color:#a46105}
+.market-ui .s2{background:#eef1f7;color:#65738e}
+.market-ui .s3{background:#f3f4f7;color:#808899}
+.market-ui .cardbuttons{display:flex;gap:7px;margin-top:13px}
+.market-ui .cardbuttons :is(button,a){height:36px;border-radius:9px;font-size:13px;flex:1;color:#516381;background:#f4f6fa;gap:5px}
+.market-ui .cardbuttons svg{width:16px}
+.market-ui .cardbuttons .lift{background:#ebf0ff;color:#3452f7}
+.market-ui .cardbuttons .open{color:#284cfe;background:#edf2ff}
+.market-ui .cardbuttons :is(button,a).more{flex:0 0 36px}
+.market-ui .cardbuttons .more svg{width:19px}
+.market-ui .cardbuttons :is(button,a):hover{background:#e3ebff;color:#2443f7}
+.market-ui .noitems{margin:20px 0;padding:50px 20px 54px;display:flex;align-items:center;flex-direction:column;text-align:center;position:relative;overflow:hidden;background:radial-gradient(ellipse 245px 120px at center 100px,#e9f6ff88,transparent),white}
+.market-ui .noitems .tool{width:157px;margin:-6px 0 14px}
+.market-ui .noitems h2:before{display:none}
+.market-ui .noitems h2{display:block;font-size:25px;letter-spacing:-.045em}
+.market-ui .noitems p, .market-ui .sub{font-size:16px;color:#607294;margin-top:9px;word-break:keep-all;line-height:1.6}
+.market-ui .noitems .actions{justify-content:center;margin-top:25px}
+.market-ui .noitems .actions :is(button,a){min-height:48px}
+.market-ui.zero .head{padding-top:38px;padding-bottom:39px}
+.market-ui.zero .head:before{background-size:100%,68% auto}
+.market-ui.zero .identity{margin-top:14px}
+.market-ui .buyer{display:flex;align-items:center;justify-content:space-between;margin:36px 0 27px}
+.market-ui .buyer h1{font-size:32px}
+.market-ui .buyer p{font-size:15px;margin:5px 0 0}
+.market-ui .buyer :is(button,a){font-size:14px;min-height:41px}
+.market-ui .orders{overflow:hidden}
+.market-ui .order{display:flex;align-items:center;padding:22px 24px;gap:22px}
+.market-ui .order+.order{border-top:1px solid #e6ecf7}
+.market-ui .order .pics{width:198px;margin:0;flex:none}
+.market-ui .order .copy{flex:1}
+.market-ui .order .copy strong{display:block;font-size:17px;margin:6px 0 3px;font-weight:740}
+.market-ui .muted{color:#75849e;font-size:13px;font-weight:515}
+.market-ui .order .value{flex:0 0 135px;display:grid;gap:5px;justify-items:start}
+.market-ui .value b{font-size:20px;font-weight:790;letter-spacing:-.04em}
+.market-ui .order .minor{min-width:117px}
+.market-ui .neutral{color:#4c6084;background:#f1f5fb}
+.market-ui .order .s2{color:#277659;background:#e5f9ef}
+.market-ui .authwrap{padding:52px 0 96px}
+.market-ui .authcard{max-width:958px;margin:auto;display:grid;grid-template-columns:46% 54%;overflow:hidden;border:1px solid #d8e4fa;border-radius:26px;box-shadow:0 14px 52px #123b8d0c}
+.market-ui .authart{background:linear-gradient(180deg,#eef7ff 20%,#eef7ffdc 26%,#eef7ff00 41%),url(/img/guild/sky.webp) 81% bottom /auto 80% no-repeat,#eef7ff;padding:39px 35px}
+.market-ui .authart h1{font-size:30px;margin:12px 0;line-height:1.32;letter-spacing:-.05em}
+.market-ui .authart h1 b{color:var(--blue)}
+.market-ui .form{background:white;padding:40px 50px}
+.market-ui .tabs{display:flex;gap:0;border-bottom:2px solid #eaf0fa;margin-bottom:24px}
+.market-ui .tabs button{flex:1;color:#7786a5;font-size:19px;padding:0 0 14px;font-weight:740;margin-bottom:-2px;border-bottom:3px solid transparent}
+.market-ui .tabs .active{color:var(--blue);border-color:var(--blue)}
+.market-ui .form label{display:block;font-size:14px;font-weight:685;margin-top:15px}
+.market-ui .form input{display:block;width:100%;padding:12px 15px;font-weight:510;border:1px solid #dbe2f2;border-radius:11px;font-size:15px;margin-top:6px;background:white;height:47px;color:#576a8c}
+.market-ui .form .primary, .market-ui .google{width:100%;margin-top:21px;height:48px;box-shadow:none;border-radius:12px;font-weight:730}
+.market-ui .form .google{margin-top:0;border:1px solid #dbe2f2;gap:10px}
+.market-ui .or{display:flex;align-items:center;gap:13px;color:#8190ad;font-size:13px;margin:20px 0}
+.market-ui .or:before, .market-ui .or:after{content:'';height:1px;flex:1;background:#e4eaf5}
+.market-ui .back{display:flex;gap:9px;justify-content:center;margin-top:18px;font-size:14px;color:#697b9d}
+.market-ui .back button{color:var(--blue);font-weight:720}
+.market-ui .form .sub{display:none}
+
+@media(max-width:970px){.market-ui .head:before{background-size:100%,83% auto;background-position:0,right 25%}
+.market-ui .authcard{grid-template-columns:43% 57%}
+.market-ui .form{padding:34px}
+.market-ui .order{gap:14px;padding:18px}
+.market-ui .order .pics{width:144px}
+.market-ui .order .value{flex-basis:105px}
+.market-ui.desk .search{width:175px}
+.market-ui .switches button{padding:0 12px}
+.market-ui .order .info{font-size:13px}
+}
+@media(max-width:825px){.market-ui .groupline{flex-wrap:wrap}
+.market-ui.desk .controls{margin-left:0}
+.market-ui .order .pics{width:126px}
+.market-ui .order .copy strong{font-size:15px}
+.market-ui .order .minor{min-width:auto}
+.market-ui .authart{padding:26px}
+.market-ui .head:before{background-image:linear-gradient(90deg,#edf7ff 0%,#eaf4ff 35%,#e8f4ffce 54%,#e9f5ff00 72%),url(/img/guild/sky.webp)}
+}
+@media(max-width:710px){.market-ui .head, .market-ui.zero .head{margin-top:15px;border-radius:17px;padding:20px 17px 17px}
+.market-ui .head:before, .market-ui.zero .head:before{background:linear-gradient(90deg,#edf7ff 1%,#edf7ffdb 34%,#edf7ff00 67%),url(/img/guild/sky.webp) right -37px top 24% / auto 155% no-repeat}
+.market-ui .head h1{font-size:26px}
+.market-ui .identity, .market-ui.zero .identity{font-size:14px;gap:6px;margin-top:9px;flex-wrap:wrap;width:210px}
+.market-ui .identity :is(button,a){font-size:12px;gap:4px}
+.market-ui .identity :is(button,a) svg{width:14px}
+.market-ui .identity .line{height:0;width:100%;margin:0}
+.market-ui .rating{font-size:12px}
+.market-ui .rating svg{width:13px}
+.market-ui .partner{font-size:10px;padding:1px 5px}
+.market-ui .identity :is(button,a)+button{margin-left:7px}
+.market-ui .actions{margin-top:17px;gap:6px}
+.market-ui .actions :is(button,a){padding:0 9px;min-height:39px;gap:4px;font-size:12px;border-radius:10px;flex:1}
+.market-ui .actions :is(button,a) svg, .market-ui .actions .primary svg:last-child{width:15px}
+.market-ui .actions .dot{min-width:15px;height:15px;font-size:10px}
+.market-ui .actions .secondary svg{display:none}
+.market-ui .actions :is(button,a):last-child svg{display:none}
+.market-ui .notice{margin-top:11px;padding:14px;gap:8px;position:relative;border-radius:14px}
+.market-ui .notice strong{font-size:13.5px}
+.market-ui .notice p{font-size:11.5px}
+.market-ui .notice .tool{width:34px}
+.market-ui .notice :is(button,a){font-size:12px;padding:0;background:none;gap:1px}
+.market-ui .notice :is(button,a) svg{width:14px}
+.market-ui .notice :is(button,a) span{display:none}
+.market-ui.desk .title{margin:22px 0 13px;display:flex;justify-content:space-between}
+.market-ui.desk .title h2{font-size:21px}
+.market-ui .switches{gap:6px;width:100%}
+.market-ui .switches button{font-size:12px;min-height:34px;padding:0 10px;gap:4px;flex:1}
+.market-ui .switches button span{font-size:11px}
+.market-ui .groupline{gap:10px;margin-bottom:13px}
+.market-ui.desk .controls{display:flex;gap:7px;width:100%}
+.market-ui.desk .search{width:auto;flex:1;min-width:0}
+.market-ui.desk .sort{grid-column:auto;grid-row:auto;border:1px solid #d7e1f3;background:white;padding:0 9px;min-width:92px}
+.market-ui.desk .box{height:36px;font-size:12px}
+.market-ui .mine .info time{font-size:10px}
+.market-ui .mine .price{margin-top:6px}
+.market-ui .status{font-size:10px;padding:3px 5px;border-radius:6px}
+.market-ui .cardbuttons{gap:4px;margin-top:9px}
+.market-ui .cardbuttons :is(button,a){font-size:11.5px;gap:3px;height:30px;border-radius:8px}
+.market-ui .cardbuttons :is(button,a).more{flex-basis:28px}
+.market-ui .cardbuttons :is(button,a) svg{width:12px}
+.market-ui .cardbuttons .more svg{width:16px}
+.market-ui .noitems{margin-top:13px;padding:36px 17px 41px}
+.market-ui .noitems .tool{width:124px;margin-bottom:11px}
+.market-ui .noitems h2{font-size:21px}
+.market-ui .noitems p{font-size:14px;margin:9px auto 2px}
+.market-ui .noitems .actions{width:100%;flex-direction:column;gap:10px;margin-top:21px}
+.market-ui .noitems .actions :is(button,a){width:100%;min-height:43px;font-size:14px}
+.market-ui .noitems .actions :is(button,a) svg{display:block;width:18px}
+.market-ui .buyer{margin:24px 0 17px}
+.market-ui .buyer h1{font-size:24px}
+.market-ui .buyer p{display:none}
+.market-ui .buyer :is(button,a){font-size:12px;padding:0 12px;min-height:36px}
+.market-ui .orders{background:none;box-shadow:none;border:none;overflow:visible;display:grid;gap:11px}
+.market-ui .order, .market-ui .order+.order{background:white;border:1px solid #dce5f7;border-radius:15px;display:grid;grid-template-columns:38% 1fr;gap:12px;padding:14px}
+.market-ui .order .pics{width:100%;aspect-ratio:2/1}
+.market-ui .order .copy strong{font-size:13px;margin:5px 0 3px}
+.market-ui .order .value{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.market-ui .order .value b{font-size:16px}
+.market-ui .order .minor{margin-left:auto;font-size:12px;padding:9px 12px}
+.market-ui .muted{font-size:11px}
+.market-ui .order .info span{display:inline;font-size:11px}
+.market-ui .authwrap{padding-top:17px}
+.market-ui .authcard{display:block;border-radius:18px}
+.market-ui .authart{padding:20px 18px;background:linear-gradient(90deg,#ecf6ff 0%,#ecf6ff 34%,transparent 68%),url(/img/guild/sky.webp) right -25px top 28%/auto 193% no-repeat,#ecf6ff}
+.market-ui .authart h1{font-size:22px;margin:7px 0 0}
+.market-ui .form{padding:22px 19px 28px}
+.market-ui .tabs button{font-size:16px;padding-bottom:10px}
+.market-ui .tabs{margin-bottom:17px}
+.market-ui .form .primary, .market-ui .form input, .market-ui .form .google{height:44px;font-size:14px}
+.market-ui .or{margin:15px 0}
+
+}
+@media(max-width:380px){.market-ui .actions :is(button,a){padding:0 5px;font-size:11px}
+.market-ui .switches button{padding:0 6px}
+.market-ui .notice .tool{display:none}
+.market-ui .order, .market-ui .order+.order{padding:11px}
+.market-ui .order .value b{font-size:14px}
+.market-ui .mine .status{font-size:9px}
+.market-ui .mine .price{font-size:16px}
+.market-ui .identity{width:190px}
+}
+.market-ui .switches{overflow:auto;scrollbar-width:thin}
+.market-ui .head .shop-name{max-width:245px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.market-ui .notice .task-buttons{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;flex:none}
+.market-ui .notice .task-buttons :is(a,button){margin:0}
+.market-ui .order-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:end;max-width:235px}
+.market-ui .order .copy{min-width:0;overflow-wrap:anywhere}
+.market-ui .order .value{min-width:0}
+.market-ui .order .value b{white-space:nowrap}
+.market-ui .order a:hover{text-decoration:underline}
+.market-ui .cardbuttons button:disabled{opacity:.65;cursor:wait}
+.market-ui .post-card .fav{right:16px;bottom:15px}
+.market-ui .post-card .fav svg{width:22px;height:22px}
+.market-ui #management{margin:-46px 0 18px;position:relative;pointer-events:none}
+.market-ui #management>*{pointer-events:auto}
+.market-ui #management>summary{margin-left:auto;width:fit-content;font-size:14px;color:#3454cf;font-weight:720;cursor:pointer;padding:6px}
+.market-ui.zero #management{margin:14px 0}
+.market-ui #item-menu>div{display:grid;gap:9px;margin-top:18px}
+.market-ui #item-menu .danger{color:#c22849;background:#fff0f2}
+.market-ui #seller-tools button{background:#edf3ff;color:#2649bf;font-size:13px;padding:9px 12px;border-radius:10px}
+.market-ui .groupline .box{max-width:100%}
+.market-ui .groupline .sort span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+.market-ui .switches button{flex-shrink:0}
+.market-ui .mine .price{gap:5px;flex-wrap:wrap}
+.market-ui .pics .face img{object-position:center 35%}
+.market-ui #server{width:100%}
+@media(max-width:710px){
+ .market-ui .head .shop-name{max-width:108px}
+ .market-ui .post-card .fav{right:9px;bottom:7px}
+ .market-ui .post-card .fav svg{width:18px;height:18px}
+ .market-ui .notice{flex-wrap:wrap}
+ .market-ui .notice>div:first-of-type{flex:1;min-width:155px}
+ .market-ui .notice .task-buttons{max-width:100%}
+ .market-ui .price{font-size:clamp(15px,4.3vw,18px)}
+ .market-ui .cardbuttons :is(button,a){min-width:0}
+ .market-ui .groupline .sort span{max-width:95px}
+ .market-ui #management{margin:-42px 0 13px}
+ .market-ui #management>summary{font-size:12px}
+ .market-ui .order-actions{max-width:none}
+ .market-ui .order .value{flex-wrap:wrap}
+ .market-ui .order .minor{margin:0}
+ .market-ui .mine .info time{display:none}
+}
+
+.market-ui .single .face{clip-path:none}
+.market-ui .post-card-link .price{padding-right:22px}
+.market-ui .mine .post-card-link .price{padding-right:0}
+.market-ui .filters img,.market-ui .info img{object-fit:cover}
+.market-ui .info b{flex-shrink:0;max-width:70%}
+.market-ui .info span{min-width:0}
+.market-ui .desc:after{max-width:calc(100% - 44px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.market-ui .task-buttons{overflow-wrap:anywhere}
+.market-ui .cardbuttons .lift:disabled{cursor:default}
+.market-ui .groupline{flex-wrap:wrap}
+.market-ui .minor:hover{color:var(--blue)}
+.market-ui .opt.active:hover{color:white}
+.market-ui .notice{overflow-wrap:anywhere}
+.market-ui .filters button{flex:none}
+.market-ui #seller-tools article:focus{outline-offset:-3px;outline:2px solid var(--blue)}
+@media(max-width:710px){
+
+ .market-ui .notice .task-buttons{justify-content:flex-end}
+ .market-ui .switches button{flex:1 0 auto}
+ .market-ui .order-actions .minor{padding:8px}
+}

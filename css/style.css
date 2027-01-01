@@ -2717,9 +2717,7 @@ a { text-decoration: none; color: inherit; }
 .navbar-menu .muted,.navbar-menu a.muted { font-size:14px; color:#415077; font-weight:600; }
 .guild-chat { margin-left:auto; display:grid; place-items:center; position:relative; width:40px; height:44px; flex:none; color:var(--ink); }
 #rl-count { position:absolute; right:0; top:1px; color:white; background:#ec405d; border:2px solid white; padding:0 4px; font:700 11px/16px sans-serif; border-radius:22px; }
-.navbar-actions .login-btn,.navbar-actions .guild-account { background:#e2eeff; color:#234be4; font-weight:800; font-size:14px; padding:8px 13px; border-radius:10px; }
-.guild-account { max-width:120px; overflow:hidden; text-overflow:ellipsis; }
-.navbar-actions .guild-logout { color:var(--text-muted); padding:6px; }
+.navbar-actions .login-btn { background:#e2eeff; color:#234be4; font-weight:800; font-size:14px; padding:8px 13px; border-radius:10px; }
 .navbar-hamburger { margin-left:10px; min-height:44px; }
 .mobile-menu { max-height:calc(100dvh - 60px); overflow:auto; }
 .site-footer { background:linear-gradient(145deg,#17284e,#101938); }
@@ -2732,19 +2730,15 @@ body :focus-visible { outline:3px solid #558cff; outline-offset:3px; }
   .navbar-inner,.navbar-menu { gap:14px; }
   .navbar-logo { margin-right:0; }
   .navbar-actions { gap:5px; }
-  .navbar-actions .guild-account { max-width:92px; }
 }
 @media(max-width:768px){
   .navbar-inner { gap:5px; padding-inline:12px; }
   .navbar-logo { font-size:clamp(19px,5.4vw,24px); }
   .navbar-actions { display:flex; }
-  .navbar-actions > :not(.login-btn,.guild-account),.navbar-actions .guild-logout { display:none; }
-  .navbar-actions .guild-account { font-size:0; padding:8px 10px; }
-  .navbar-actions .guild-account::after { content:'내 상점'; font-size:13px; }
+  .navbar-actions > :not(.login-btn,.account-dropdown) { display:none; }
   .navbar-hamburger { margin-left:4px; }
 }
 @media(min-width:769px) and (max-width:1150px){
-  .navbar-actions:has(.nav-admin-btn) .guild-account { max-width:67px; }
   .navbar-inner:has(.nav-admin-btn) .navbar-menu > a.muted { display:none; }
   .navbar-inner:has(.nav-admin-btn) { padding-inline:12px; gap:10px; }
 }
@@ -2814,3 +2808,19 @@ body:has(.auth-wrap) { background:linear-gradient(#f0f7ff85,#f4f7ff 88%),var(--s
 body .auth-wrap .auth-logo { display:flex; justify-content:center; color:var(--ink); }
 .auth-wrap .auth-card { border:1px solid #e0eaff; border-radius:24px; box-shadow:0 15px 60px #17376421; }
 .auth-card .auth-tab.active { color:var(--primary); border-color:var(--primary); }
+
+/* Signed-in desktop and mobile share the account menu. */
+.navbar-actions > .account-dropdown { display:block; position:relative; }
+.account-dropdown summary { cursor:pointer; display:flex; align-items:center; gap:8px; color:#284eee; background:#edf3ff; padding:9px 13px; font-size:14px; font-weight:750; border-radius:11px; list-style:none; }
+.account-dropdown summary::-webkit-details-marker { display:none; }
+.account-dropdown summary span { max-width:112px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.account-dropdown > div { position:absolute; top:calc(100% + 10px); right:0; padding:8px; width:200px; background:#fff; border-radius:17px; border:1px solid #dae5f8; box-shadow:0 10px 36px #182f6526; }
+.account-dropdown > div :is(a,button) { display:flex; align-items:center; width:100%; padding:12px; gap:10px; font:inherit; font-size:15px; font-weight:700; color:#405478; border:0; background:none; cursor:pointer; border-radius:10px; }
+.account-dropdown > div .guild-icon { width:23px; height:23px; }
+.account-dropdown > div button { border-top:1px solid #edf0f8; margin-top:4px; color:#72809b; }
+.account-dropdown > div :is(a,button):hover { background:#eff4ff; color:#304bff; }
+@media (max-width:768px) {
+  .navbar-actions > .account-dropdown[open],.navbar-actions > details.account-dropdown { display:block; }
+  .account-dropdown summary { padding:8px; gap:4px; font-size:13px; }
+  .account-dropdown summary span { max-width:clamp(47px,calc(100vw - 270px),95px); }
+}

@@ -1134,8 +1134,8 @@
         chars:Object.values(selectedChars).map(({char:c,count})=>({id:c.id,count})),
         currencies:Object.values(selectedCurrencies).map(({currency:c,amount})=>({id:c.id,amount}))
       }]})
-      if (error?.code==='23505' && error.message.includes('rl_publish_once')) throw Error('이미 등록된 요청이에요. 내 상점에서 확인하세요.')
-      if (error?.code==='23505' && accountUid) throw Error('이미 등록한 UID예요. 내 상점에서 기존 글을 확인하세요.')
+      if (error?.code==='23505' && error.message.includes('rl_publish_once')) throw Error('이미 등록된 요청이에요. 판매자 센터에서 확인하세요.')
+      if (error?.code==='23505' && accountUid) throw Error('이미 등록한 UID예요. 판매자 센터에서 기존 글을 확인하세요.')
       if (error) throw error
       SellerForm.clear()
       window.location.href='/listing/?id='+encodeURIComponent(ids[0])
