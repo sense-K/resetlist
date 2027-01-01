@@ -1,0 +1,31 @@
+name: Open Silver Palace and verify public trade
+on:
+  push:
+    branches: [ops/rl-silver-open]
+    paths: ['.github/workflows/silver-open.yml']
+permissions:
+  contents: read
+concurrency: rl-silver-open
+jobs:
+  release:
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Open Silver Palace and check production SEO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check public routes and icon handling
+        run: |
+          npm ci --prefix ops/import --ignore-scripts --no-audit --no-fund
+          node --test ops/tests/public-sitemap.mjs ops/import/test/icons.test.mjs
+      - name: Open only Silver Palace with its store icon
+        run: node ops/import/release/open-silver.mjs
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Check live trade, SEO, icon, and sitemap
+        run: node ops/import/release/check-silver.mjs
