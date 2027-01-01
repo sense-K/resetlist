@@ -250,6 +250,16 @@ const setup = () => {
         await p.setViewportSize({ width, height: 960 })
         await p.evaluate(() => document.fonts.ready)
         assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth), name + ' ' + width)
+        if (width > 970 && ['first', 'seller'].includes(name)) {
+          const columns = await p.locator('.side > :is(button,a):visible').evaluateAll((nodes) =>
+            nodes.map((n) => {
+              const icon = n.querySelector('svg')
+              return [icon.getBoundingClientRect().left, parseFloat(getComputedStyle(n).gap)]
+            }),
+          )
+          assert(columns.length >= 5)
+          for (const column of columns) assert.deepEqual(column, columns[0], name + ' nav ' + width)
+        }
         if (process.env.RL_SHOTS && [390, 1440].includes(width))
           await p.screenshot({ path: path.join(process.env.RL_SHOTS, name + width + '.png') })
       }
@@ -312,6 +322,11 @@ const setup = () => {
     await p.click('#login-btn')
     await p.waitForSelector('.mine .post-card')
     await shot('seller')
+    await p.click('.address .change-address')
+    assert(await p.evaluate(() => document.activeElement.id === 'mgr-username-input'))
+    assert.equal(await p.inputValue('#mgr-username-input'), 'seller')
+    await p.keyboard.press('Escape')
+    assert.equal(await p.getAttribute('.profile a', 'href'), '/shop/seller')
     assert.match(await p.innerText('.metrics'), /이번 달 판매/)
     assert.match(await p.innerText('.metrics'), /33,000/)
     assert.match(await p.innerText('.metrics'), /11,000/)

@@ -129,7 +129,13 @@ aside {
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
-.address button {
+.area .address .change-address {
+  color: #3153dd;
+  font-size: 12px;
+  padding: 5px 0;
+  margin-left: auto;
+}
+.address button.pale {
   width: 100%;
   font-size: 13px;
   padding: 9px;
@@ -1240,4 +1246,10 @@ aside {
   font-size: 12px;
   margin-left: 10px;
   overflow-wrap: anywhere;
+}
+@media (min-width: 971px) {
+  .area .side a.action {
+    justify-content: flex-start;
+    gap: 12px;
+  }
 }

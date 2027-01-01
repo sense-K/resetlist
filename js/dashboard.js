@@ -316,8 +316,11 @@ async function loadSeller(user, rooms) {
       case 'register':
         location.assign('/trade/register/')
         break
+      case 'address':
+        mgrOpenSettings(true)
+        break
       case 'copy':
-        if (!PAGE_USERNAME) mgrOpenSettings()
+        if (!PAGE_USERNAME) mgrOpenSettings(true)
         else await mgrCopyShopLink()
         break
       case 'cost':
