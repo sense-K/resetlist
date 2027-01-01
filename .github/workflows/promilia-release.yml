@@ -1,0 +1,80 @@
+name: Deploy roster, register Promilia and verify SEO
+on:
+  push:
+    branches: [ops/rl-promilia-release]
+    paths: ['.github/workflows/promilia-release.yml']
+permissions:
+  contents: read
+concurrency: rl-promilia-release
+jobs:
+  release:
+    if: github.repository == 'sense-K/resetlist' && github.event.head_commit.message == 'Publish reviewed Promilia release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Validate release, source data and verified images
+        run: |
+          set -euo pipefail
+          node --test ops/tests/public-sitemap.mjs
+          bash ops/import/release/build.sh
+          node ops/import/release/live-promilia.mjs ops/import/release/dist-review.json | sed "s/^::notice::/preflight /"
+          test -s ops/import/release/dist-review.json
+          rsync -a --exclude='.git' --exclude='.github' --exclude='.claude' --exclude='node_modules' --exclude='ops' --exclude='.wrangler' --exclude='_deploy' ./ ./_deploy/
+      - name: Update the existing collector and verify its authorization
+        run: node ops/import/release/release-promilia.mjs publish
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy admin and dynamic game SEO
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          test -n "$PROJECT"
+          ops/import/release/node_modules/.bin/wrangler pages deploy ./_deploy --project-name="$PROJECT" --branch=main --commit-dirty=true
+      - name: Register approved roster and verify daily sync
+        run: node ops/import/release/release-promilia.mjs register
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Check public domain, visibility and sitemap
+        if: success() || failure()
+        run: |
+          node --input-type=module <<'JS'
+          import {setTimeout as pause} from 'node:timers/promises'
+          import {readdirSync} from 'node:fs'
+          const get=async(path)=>{
+            const r=await fetch('https://resetlist.kr'+path,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)})
+            return {status:r.status,text:await r.text()}
+          }
+          for(let i=0;i<12;i++){
+            try{
+              const [admin,js,map,robot]=await Promise.all(['/admin/','/admin/catalog.js','/sitemap.xml?release='+process.env.GITHUB_RUN_ID,'/robots.txt'].map(get))
+              const all=[...map.text.matchAll(/<loc>https:\/\/resetlist\.kr\/trade\/([a-z0-9_-]+)\/<\/loc>/g)].map(m=>m[1]).filter(s=>s!=='price')
+              const isNew=admin.text.includes('공식 홈페이지·위키·공략') && js.text.includes('출처별 탐색 결과') && map.text.includes('공개 게임 거래소') && robot.text.includes('https://resetlist.kr/sitemap.xml')
+              if(isNew && all.length>0 && new Set(all).size===all.length){
+                const legacy=readdirSync('trade')
+                const example=all.find(x=>!legacy.includes(x))
+                let seo='No public dynamic route'
+                if(example){
+                  const {text,status}=await get('/trade/'+example+'/')
+                  seo=example+' HTTP '+status+' SEO '+['리세계·돌계 판매계정','BreadcrumbList','CollectionPage','class="seo-intro"','rel="canonical"'].every(k=>text.includes(k))
+                }
+                console.log('::notice::Admin verified / sitemap public trades '+all.length+' / '+seo)
+                if(seo.endsWith('false'))process.exit(1)
+                process.exit(0)
+              }
+              if(i===11)console.log('::error::site check '+[admin.status,js.status,map.status,robot.status,all.length,isNew].join(','))
+            }catch{if(i===11)console.log('::error::Site fetch failed')}
+            await pause(4200)
+          }
+          process.exit(1)
+          JS
