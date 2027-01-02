@@ -211,7 +211,7 @@
     const q = document.getElementById('search').value.trim().toLowerCase()
     const list = allChars.filter(c => {
       if (activeTier && c.tier !== activeTier) return false
-      if (q && !c.nameKo.toLowerCase().includes(q)) return false
+      if (q && !matchesCharacterName(c.nameKo, q)) return false
       return true
     })
 

@@ -750,7 +750,7 @@
     'nikke':           ['SSS','SS','S','A','B','C'],
     'genshin':         ['SS','S','A','B','C','D','E','F'],
     'bluearchive':     ['아비도스','게헨나','밀레니엄 사이언스','트리니티','백귀야행','산해경','붉은겨울','발키리','SRT','아리우스','하이랜더','와일드헌트','사쿠가와','토키와다이','기타'],
-    'cookie-run':      ['위치','비스트','에인션트 각성','에인션트','레전더리','드래곤','슈퍼에픽','에픽','레어','커먼'],
+    'cookie-run':      ['위치','비스트','에인션트 각성','에인션트','레전더리','드래곤','슈퍼에픽','스페셜','에픽','레어','커먼','마이쿠키'],
     'leehwan':         ['S','A','B'],
     'umamusume':       ['우마무스메','SSR 서포트','SR 서포트','R 서포트'],
   }
@@ -767,7 +767,7 @@
     // 쿠키런
     '위치': '#7c3aed', '비스트': '#334155', '에인션트 각성': '#d97706',
     '에인션트': '#b45309', '레전더리': '#ea580c', '드래곤': '#059669',
-    '슈퍼에픽': '#7c3aed', '에픽': '#3b82f6', '레어': '#22c55e', '커먼': '#9ca3af',
+    '스페셜':'#db2777','마이쿠키':'#64748b','슈퍼에픽': '#7c3aed', '에픽': '#3b82f6', '레어': '#22c55e', '커먼': '#9ca3af',
     // 원신
     '5성': '#ea580c', '4성': '#7c3aed',
     // 블루아카이브
@@ -778,7 +778,7 @@
 
   function filterCharsByName(term) {
     const t = term.trim().toLowerCase()
-    const filtered = t ? allChars.filter(c => c.nameKo.toLowerCase().includes(t)) : allChars
+    const filtered = t ? allChars.filter(c => matchesCharacterName(c.nameKo, t)) : allChars
     renderCharGrid(filtered)
   }
 

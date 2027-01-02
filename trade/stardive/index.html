@@ -137,7 +137,7 @@
 
   function filterCharsBySearch(term) {
     const filtered = term.trim()
-      ? allFilterChars.filter(c => c.nameKo.includes(term.trim()))
+      ? allFilterChars.filter(c => matchesCharacterName(c.nameKo, term))
       : allFilterChars
     renderCharFilterGrid(filtered)
   }

@@ -461,6 +461,12 @@ const catalog = (() => {
         button('apply', n ? '후보 ' + n + '건 승인 및 등록' : '자동 갱신 승인', true),
       )
     if (kind === 'error' && !(panel.dataset.view === 'one' && !r.error && needsReview(p).length)) {
+      if (r.error?.startsWith('신규 30% 초과'))
+        return guide(
+          '새 캐릭터가 많아 자동 등록을 보류했어요',
+          esc(r.error) + '건이에요. 기존 명단은 유지돼요. 미리보기에서 이름과 등급을 확인한 뒤 승인하면 자동 수집이 다시 시작돼요.',
+          button('preview', '등록 후보 미리보기', true),
+        )
       const help = stalled(p) ? '수집이 지연되고 있어요.' : diagnostic(p)
       return guide(
         '수집기 점검이 필요해요',

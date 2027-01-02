@@ -21,17 +21,29 @@ const adapters = [
   'limbus',
   'czn',
 ]
-const grade = {
-  Common: '커먼',
-  Rare: '레어',
-  Epic: '에픽',
-  'Super Epic': '슈퍼에픽',
-  Legendary: '레전더리',
-  Ancient: '에인션트',
-  Beast: '비스트',
-  Dragon: '드래곤',
-  Witch: '위치',
-}
+const cookieGrades = new Map(
+  Object.entries({
+    common: '커먼',
+    rare: '레어',
+    epic: '에픽',
+    'super epic': '슈퍼에픽',
+    legendary: '레전더리',
+    ancient: '에인션트',
+    'awakened ancient': '에인션트 각성',
+    beast: '비스트',
+    dragon: '드래곤',
+    witch: '위치',
+    special: '스페셜',
+    mycookie: '마이쿠키',
+  }),
+)
+// Local display names for crossover pages without a Korean label, and a
+// mixed-script wiki typo. Require both page ID and title, never a fuzzy match.
+const cookieAliases = new Map([
+  [100963, ['Jax Cookie', '잭스 쿠키']],
+  [100950, ['Pomni Cookie', '폼니 쿠키']],
+  [100793, ['Rajapendra Cookie of Mortality', '필멸의 라자펜드라 쿠키']],
+])
 const safePath = (s) => encodeURIComponent(s)
 const extra = {
   async nikke() {
@@ -107,17 +119,29 @@ export const supported = [...adapters, ...Object.keys(extra), 'azurpromilia', 's
 
 export function cookiePage(p) {
   const text = p.revisions?.[0]?.slots?.main?.content || ''
-  const name = text.match(
-    /(?:Korean(?: name)?\s*[=:]\s*(?:\{\{(?:lang\|)?ko\|)?|\{\{(?:lang\|)?ko\|)([가-힣 ·:]+?쿠키)/i,
+  const field = text.match(/\|\s*name_kor\s*=\s*([^|\n(,'<]+)/i)?.[1]
+  const lead = text.match(
+    /(?:Korean(?: name)?\s*[=:]\s*(?:\{\{(?:lang\|)?ko\|)?|\{\{(?:lang\|)?ko\|)([^,|}'\n(<)]+)/i,
   )?.[1]
-  const rarity = text.match(/\|\s*rarity\s*=\s*([a-z ]+)/i)?.[1]?.trim()
+  const plain = text.match(/\(\s*([가-힣0-9 ·:]+쿠키)\s*,\s*''/)?.[1]
+  const alias = cookieAliases.get(p.pageid)
+  const localized = [field, lead, plain]
+    .map((v) => v?.trim().replace(/\s+/g, ' '))
+    .find((v) => v && /[가-힣]/.test(v) && /^[가-힣A-Za-z0-9 ·:：-]+$/.test(v) && v !== '쿠키')
+  const name = localized || (alias && alias[0] === p.title ? alias[1] : undefined)
+  const rarity = text
+    .match(/\|\s*rarity\s*=\s*([a-z ]+)/i)?.[1]
+    ?.trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+  const tier = cookieGrades.get(rarity)
   return {
     sourceId: p.pageid,
     nameEn: p.title,
     nameKo: name,
-    tier: grade[rarity],
+    tier,
     imageUrl: p.thumbnail?.source,
-    review: !name || !grade[rarity] ? '한국어 이름 또는 등급 확인' : null,
+    review: !name || !tier ? '한국어 이름 또는 등급 확인' : null,
   }
 }
 async function cookies() {

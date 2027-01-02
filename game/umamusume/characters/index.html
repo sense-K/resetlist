@@ -190,7 +190,7 @@
     let list = allChars.filter(c => {
       if (filters.trade === 'has' && c.listingCount === 0) return false
       if (filters.month && birthMonth(c) !== filters.month) return false
-      if (q && !(c.nameKo.toLowerCase().includes(q) || (c.nameEn ?? '').toLowerCase().includes(q))) return false
+      if (q && !(matchesCharacterName(c.nameKo, q) || matchesCharacterName(c.nameEn, q))) return false
       return true
     })
     if (sort === 'name') list = list.slice().sort((a,b) => a.nameKo.localeCompare(b.nameKo,'ko'))

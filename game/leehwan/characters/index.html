@@ -195,7 +195,7 @@
       if (filters.tier    && c.tier    !== filters.tier)    return false
       if (filters.element && c.element !== filters.element) return false
       if (filters.role    && c.role    !== filters.role)    return false
-      if (q && !c.nameKo.includes(q) && !(c.nameEn || '').toLowerCase().includes(q.toLowerCase())) return false
+      if (q && !matchesCharacterName(c.nameKo, q) && !matchesCharacterName(c.nameEn, q)) return false
       return true
     })
     if (sort === 'name') {

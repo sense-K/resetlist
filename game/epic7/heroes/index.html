@@ -292,7 +292,7 @@
     // ── 그리드 렌더 ──────────────────────────────
     function getFiltered() {
       return allHeroes.filter(h => {
-        if (searchText && !h.name.includes(searchText)) return false;
+        if (searchText && !matchesCharacterName(h.name, searchText)) return false;
         if (filterEls.size > 0 && !filterEls.has(h.element)) return false;
         if (filterCls.size > 0 && !filterCls.has(h.heroClass)) return false;
         return true;

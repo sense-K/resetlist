@@ -162,7 +162,7 @@ export async function onRequest({ params, env, request }) {
     if (e.target === document.getElementById('cf-modal')) closeCharFilter()
   }
   function filterCharsBySearch(term) {
-    const filtered = term.trim() ? allFilterChars.filter(c => c.nameKo.includes(term.trim())) : allFilterChars
+    const filtered = term.trim() ? allFilterChars.filter(c => matchesCharacterName(c.nameKo, term)) : allFilterChars
     renderCharFilterGrid(filtered)
   }
   function renderCharFilterGrid(chars) {

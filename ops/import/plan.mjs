@@ -174,7 +174,8 @@ export async function plan({
   const fresh = jobs.filter((j) => !j.hit).length
   if (!manual && existing.length >= 20 && (rows.length < existing.length * 0.7 || fresh > rows.length * 0.3))
     throw Error(
-      '목록 급감 또는 신규 30% 초과 · 원본 ' +
+      (rows.length < existing.length * 0.7 ? '목록 급감' : '신규 30% 초과') +
+        ' · 원본 ' +
         rows.length +
         ' / 기존 ' +
         existing.length +

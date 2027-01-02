@@ -124,7 +124,7 @@
   function closeCharFilter() { document.getElementById('cf-modal').style.display = 'none'; document.body.style.overflow = '' }
   function handleCfModalOverlay(e) { if (e.target === document.getElementById('cf-modal')) closeCharFilter() }
   function filterCharsBySearch(term) {
-    renderCharFilterGrid(term.trim() ? allFilterChars.filter(c => c.nameKo.includes(term.trim())) : allFilterChars)
+    renderCharFilterGrid(term.trim() ? allFilterChars.filter(c => matchesCharacterName(c.nameKo, term)) : allFilterChars)
   }
 
   function renderCharFilterGrid(chars) {

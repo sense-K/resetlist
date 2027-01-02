@@ -122,7 +122,7 @@
     box.replaceChildren()
     if (!term) return
     const found = roster
-      .filter((c) => !selected.has(c.id) && c.nameKo.toLowerCase().includes(term))
+      .filter((c) => !selected.has(c.id) && matchesCharacterName(c.nameKo, term))
       .slice(0, 12)
     for (const c of found) {
       const btn = document.createElement('button')

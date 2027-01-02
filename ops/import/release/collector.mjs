@@ -21,7 +21,7 @@ export function classifyFault(message) {
     )
   )
     return 'network'
-  if (/구조 변경|형식 변경|목록 급감|수집 수량|소스 변경|대조 실패|JSON|파싱|못 찾았|404|410/.test(message))
+  if (/구조 변경|형식 변경|목록 급감|신규 30% 초과|수집 수량|소스 변경|대조 실패|JSON|파싱|못 찾았|404|410/.test(message))
     return 'source'
   return 'unknown'
 }
@@ -165,7 +165,7 @@ export default {
       return new Response(null, { status: 403 })
     try {
       const body = await request.json()
-      if (body.op === 'health') return json({ version: 'catalog-discovery-3.2' })
+      if (body.op === 'health') return json({ version: 'catalog-discovery-3.3' })
       if (body.op === 'probe') {
         const rows = await fetchCharacters()
         const sample = rows.find((r) => r.imageUrl && /[가-힣]/.test(r.nameKo))

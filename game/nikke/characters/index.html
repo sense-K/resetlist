@@ -306,7 +306,7 @@
       if (filters.weapon  && c.weaponType   !== filters.weapon)  return false
       if (filters.burst   && c.burstType    !== filters.burst)   return false
       if (filters.mfg     && c.manufacturer !== filters.mfg)     return false
-      if (q && !c.nameKo.includes(q))                            return false
+      if (q && !matchesCharacterName(c.nameKo, q))                            return false
       return true
     })
 

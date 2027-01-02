@@ -568,6 +568,15 @@ async function loadAndRenderGameUI(activeSlug) {
   return games
 }
 
+// 검색용으로만 공백을 제거한다. 표시 이름과 선택한 캐릭터 ID는 유지한다.
+function characterSearchKey(value) {
+  return String(value ?? '').normalize('NFKC').replace(/\s+/gu, '').toLowerCase()
+}
+
+function matchesCharacterName(name, query) {
+  return characterSearchKey(name).includes(characterSearchKey(query))
+}
+
 // 등급명 → CSS 클래스명 변환
 function gradeClass(grade) {
   const map = {

@@ -314,7 +314,7 @@
       if (filters.element && c.element    !== filters.element) return false
       if (filters.weapon  && c.weaponType !== filters.weapon)  return false
       if (filters.region  && c.region     !== filters.region)  return false
-      if (q && !c.nameKo.includes(q))                          return false
+      if (q && !matchesCharacterName(c.nameKo, q))                          return false
       return true
     })
 

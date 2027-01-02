@@ -98,7 +98,7 @@ async function mountSellerTools(listings) {
   const list = get('inventory-rows'),
     all = get('inventory-all')
   function render() {
-    const q = get('inventory-search').value.toLowerCase().trim(),
+    const q = characterSearchKey(get('inventory-search').value),
       state = get('inventory-filter').value
     all.checked = false
     list.innerHTML =
@@ -115,7 +115,7 @@ async function mountSellerTools(listings) {
             .join(' · ')
           if (
             (state && state !== st) ||
-            !('#' + meta.number + ' ' + title + ' ' + (meta.note || '')).toLowerCase().includes(q)
+            !matchesCharacterName('#' + meta.number + ' ' + title + ' ' + (meta.note || ''), q)
           )
             return ''
           const disabled = l.chatLocked || !['active', 'paused'].includes(l.status)
