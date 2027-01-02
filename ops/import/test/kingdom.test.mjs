@@ -22,6 +22,8 @@ test('Kingdom infobox, rarity variants, nonstandard names and unknown pages', ()
     const c = page(source, grade)
     assert.deepEqual([c.nameKo, c.tier, c.review], [name, tier, null])
   }
+  assert.equal(page('Korean: 다크초코 쿠키[1]', 'Epic').nameKo, '다크초코 쿠키')
+  assert.equal(page('Korean: 다크초코 쿠키; alternative', 'Epic').nameKo, '다크초코 쿠키')
   assert.ok(page('Korean: 바다 쿠키', 'unknown').review)
   assert.ok(page('', 'special', 100963, 'Unrelated Cookie').review)
   assert.ok(page('Korean: 쿠키', 'Epic').review)

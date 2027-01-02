@@ -129,7 +129,7 @@ async function main() {
     for (let n = 0; n < 20; n++) {
       try {
         const health = await call({ op: 'health' })
-        if (health.version === 'catalog-discovery-3.3' && (await call({ op: 'health' }, true)) === 403) {
+        if (health.version === 'catalog-discovery-3.4' && (await call({ op: 'health' }, true)) === 403) {
           ready = true
           break
         }
@@ -159,52 +159,6 @@ async function main() {
     }
     ensure(false,'collector read')
   }
-  stage='preview'
-  const body=structuredClone(live.payload)
-  body.game.request='preview'
-  const first=await run(body)
-  const state=first.pending
-  ensure(state?.list?.source==='cookie-run','unexpected list')
-  const rows=state.list.rows
-  info('Live category totals',counts(rows))
-  const issues=rows.filter(c=>c.review||!c.imageUrl||!c.nameKo)
-  info('Source exceptions',issues.map(c=>[c.sourceId,c.nameEn,c.nameKo,c.review]))
-  const valid=rows.filter(c=>!issues.includes(c))
-  const oldSet=new Set(names(before))
-  const fresh=valid.filter(c=>!oldSet.has(norm(c.nameKo)))
-  const diff=before.filter(c=>!valid.some(x=>norm(x.nameKo)===norm(c.nameKo)&&x.tier===c.tier))
-  info('Unmatched legacy names',diff.map(c=>[c.nameKo,c.tier]))
-  ensure(rows.length===207&&new Set(rows.map(c=>c.sourceId)).size===rows.length&&fresh.length<=169&&fresh.length>=155,'category mismatch')
-  ensure(new Set(names(valid)).size===valid.length&&diff.length===0,'duplicate name or legacy mismatch')
-  stage='verify portraits'
-  const {default:sharp}=await import('sharp')
-  const {pool}=await import('../common.mjs')
-  const failures=[]
-  const verified=new Set()
-  await pool(fresh,async c=>{
-    const u=new URL(c.imageUrl)
-    ensure(u.origin==='https://static.wikia.nocookie.net'&&u.pathname.startsWith('/cookierunkingdom/'),'portrait host')
-    for(let i=0;i<3;i++){
-      try{
-        const resp=await fetch(c.imageUrl,{redirect:'error',signal:AbortSignal.timeout(14000)})
-        if(resp.ok&&resp.headers.get('content-type')?.startsWith('image/')){
-          const b=Buffer.from(await resp.arrayBuffer())
-          const im=sharp(b,{limitInputPixels:16000000})
-          const d=await im.metadata()
-          if(d.width>=32&&d.height>=32){
-            await im.resize(32).png().toBuffer()
-            verified.add(c.imageUrl)
-            state.checked[c.imageUrl]=true
-            return
-          }
-        }
-      }catch{}
-      await wait(750*(i+1))
-    }
-    failures.push(c.nameKo)
-  },5)
-  info('Portrait checks',[verified.size,failures])
-  body.state=state
   async function complete(input){
     let answer
     for(let i=0;i<32;i++){
@@ -214,27 +168,23 @@ async function main() {
     }
     ensure(false,'batch timeout')
   }
-  stage='approved preview'
-  const preview=await complete(body)
-  const r=preview.result
-  info('Preview',[r.mode,r.total,r.candidates.length,r.held,r.missing])
-  ensure(r.mode==='preview'&&r.token&&!preview.changes.length&&r.source==='cookie-run'&&!preview.sources.length,'preview mismatch')
-  body.game.request='apply'
-  body.game.result.token=r.token
-  const apply=await complete(body)
-  ensure(apply.result.mode==='apply'&&apply.result.token===r.token&&apply.result.source==='cookie-run'&&!apply.sources.length,'approval mismatch')
-  const added=apply.changes.filter(c=>!c.id)
-  const oldIds=new Map(before.map(c=>[c.id,c]))
-  for(const c of apply.changes){
-    if(c.id){
-      const old=oldIds.get(c.id)
-      ensure(old&&Object.keys(c).every(k=>k==='id'||(k==='nameEn'&&!old.nameEn)||(k==='metadata'&&(!old.metadata||!Object.keys(old.metadata).length))),'legacy overwrite')
-    }else{
-      ensure(fresh.some(f=>f.nameKo===c.nameKo&&f.nameEn===c.nameEn&&f.tier===c.tier&&f.imageUrl===c.imageUrl&&String(f.sourceId)===String(c.metadata.catalogId)),'new record mismatch')
-      ensure(verified.has(c.imageUrl),'unverified image')
-    }
-  }
-  ensure(added.length>=155&&added.length===verified.size&&new Set(names([...before,...added])).size===before.length+added.length,'unexpected changes')
+  stage='live scheduled sync'
+  const answer=await complete(structuredClone(live.payload))
+  const result=answer.result
+  info('Scheduled sync',[result.mode,result.total,result.added,result.updated,result.held,result.missing])
+  ensure(result.mode==='sync'&&result.total===207&&result.source==='cookie-run'&&!answer.sources.length&&result.held.length===0&&!result.missing.length,'unexpected result')
+  ensure(before.length===206&&answer.changes.length===1,'unexpected delta')
+  const c=answer.changes[0]
+  ensure(!c.id&&c.nameKo==='다크초코 쿠키'&&c.nameEn==='Dark Choco Cookie'&&c.tier==='에픽'&&String(c.metadata.catalogId)==='796'&&!names(before).includes(norm(c.nameKo)),'wrong character')
+  ensure(new URL(c.imageUrl).origin==='https://static.wikia.nocookie.net','wrong origin')
+  const {default:sharp}=await import('sharp')
+  const img=await fetch(c.imageUrl,{redirect:'error',signal:AbortSignal.timeout(18000)})
+  ensure(img.ok,'image unavailable')
+  const pic=sharp(Buffer.from(await img.arrayBuffer()),{limitInputPixels:16000000})
+  const d=await pic.metadata()
+  await pic.resize(32).png().toBuffer()
+  info('Verified Dark Choco image',[d.width,d.height])
+  const added=answer.changes
   stage='register'
   await db.query('begin')
   await db.query("set local lock_timeout='5s'")
@@ -242,11 +192,8 @@ async function main() {
   await db.query('lock table public."Character" in share row exclusive mode')
   const {isDeepStrictEqual}=await import('node:util')
   ensure(isDeepStrictEqual(live,await profile()),'stale data')
-  for(const answer of [preview,apply]){
-    const rev=await one(`update public."CharacterSync" set request=$2 where game_id=$1 and kind='character' and ($2='preview' or result->>'token'=$3) returning revision`,[live.id,answer.result.mode,r.token])
-    const result=await one('select rl.catalog_finish($1,md5(rl.catalog_payload($1)::text),$2::jsonb) outcome',[rev.revision,JSON.stringify(answer)])
-    ensure(result.outcome==='ok','commit rejected')
-  }
+  const done=await one('select rl.catalog_finish($1,md5(rl.catalog_payload($1)::text),$2::jsonb) outcome',[live.revision,JSON.stringify(answer)])
+  ensure(done.outcome==='ok','commit rejected')
   const post=await profile()
   const saved=post.payload.existing
   ensure(post.enabled&&!post.failures&&saved.length===before.length+added.length&&before.every(c=>saved.some(t=>t.id===c.id&&c.nameKo===t.nameKo&&c.tier===t.tier&&c.imageUrl===t.imageUrl)),'save mismatch')
@@ -259,6 +206,9 @@ async function main() {
   const pub=await resp.json()
   ensure(pub.length===saved.length&&saved.every(c=>pub.some(p=>p.id===c.id&&p.nameKo===c.nameKo&&p.tier===c.tier&&p.imageUrl===c.imageUrl)),'anonymous mismatch')
   info('Public total dragon matches',[pub.length,pub.filter(c=>norm(c.nameKo).includes('파인드래곤')).length])
+  ensure(new Set(names(pub)).size===207&&pub.every(p=>p.tier&&p.imageUrl),'duplicate or empty')
+  const other=await db.query(`select g.slug,s.failures,jsonb_array_length(s.result->'held') held from public."CharacterSync" s join public."Game" g on g.id=s.game_id where s.enabled and s.kind='character' and g.slug<>'cookie-run'`)
+  info('Other enabled games and failures',[other.rows.length,other.rows.filter(x=>x.failures>0).map(x=>x.slug)])
   stage='repeat fresh automatic sync'
   const next=await complete(post.payload)
   info('Repeat sync',[next.result.mode,next.result.total,next.result.added.length,next.result.updated,next.result.held,next.result.missing])

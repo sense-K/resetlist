@@ -40,6 +40,7 @@ const cookieGrades = new Map(
 // Local display names for crossover pages without a Korean label, and a
 // mixed-script wiki typo. Require both page ID and title, never a fuzzy match.
 const cookieAliases = new Map([
+  [796, ['Dark Choco Cookie', '다크초코 쿠키']],
   [100963, ['Jax Cookie', '잭스 쿠키']],
   [100950, ['Pomni Cookie', '폼니 쿠키']],
   [100793, ['Rajapendra Cookie of Mortality', '필멸의 라자펜드라 쿠키']],
@@ -123,9 +124,11 @@ export function cookiePage(p) {
   const lead = text.match(
     /(?:Korean(?: name)?\s*[=:]\s*(?:\{\{(?:lang\|)?ko\|)?|\{\{(?:lang\|)?ko\|)([^,|}'\n(<)]+)/i,
   )?.[1]
+  // Some lead lines attach a footnote or an alternate spelling to the name.
+  const annotated = lead?.match(/^([가-힣A-Za-z0-9 ·:：-]+?쿠키)(?=[^가-힣A-Za-z0-9])/)?.[1]
   const plain = text.match(/\(\s*([가-힣0-9 ·:]+쿠키)\s*,\s*''/)?.[1]
   const alias = cookieAliases.get(p.pageid)
-  const localized = [field, lead, plain]
+  const localized = [field, lead, annotated, plain]
     .map((v) => v?.trim().replace(/\s+/g, ' '))
     .find((v) => v && /[가-힣]/.test(v) && /^[가-힣A-Za-z0-9 ·:：-]+$/.test(v) && v !== '쿠키')
   const name = localized || (alias && alias[0] === p.title ? alias[1] : undefined)
