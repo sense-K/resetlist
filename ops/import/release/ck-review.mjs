@@ -45,12 +45,11 @@ try {
   }
   await db.query('begin read only')
   const log = (label,rows)=>note(label+' '+JSON.stringify(rows).replace(/[%:\n\r]/g,' '))
-  const summary=await db.query(`select g.slug, s.kind, s.enabled, s.result->>'mode' mode,s.result->>'total' total, s.failures, s.result->>'error' like '%30%' blocked,
-   jsonb_array_length(s.result->'held') held, jsonb_array_length(s.result->'missing') missing, (select count(*) from public."Character" c where c."gameId"=g.id and c.kind=coalesce(s.kind,'character') and c."isActive") actual
-   from public."Game" g left join public."CharacterSync" s on g.id=s.game_id where g."isActive" or s.enabled order by g.slug`)
-  log('games',summary.rows.map(x=>Object.values(x)))
+  const other=await db.query(`select g."nameKo",s.kind,x->>'reason' reason,count(*) from public."Game" g join public."CharacterSync" s on g.id=s.game_id cross join lateral jsonb_array_elements(s.result->'held') x where s.enabled group by 1,2,3`)
+  log('holds',other.rows.map(x=>Object.values(x)))
+  log('manual',(await db.query(`select g."nameKo",g.slug from public."Game" g where g."isActive" and not exists(select from public."CharacterSync" s where s.game_id=g.id)`)).rows.map(x=>Object.values(x)))
   const existing=(await db.query(`select c."nameKo",c."nameEn",c.tier,c.metadata->>'catalogId' cid from public."Character" c join public."Game" g on c."gameId"=g.id where g.slug='cookie-run'`)).rows
-  log('existing',existing.map(c=>Object.values(c)))
+
   await db.query('commit')
   stage='fandom'
   let more={}, list=[]
@@ -70,8 +69,12 @@ try {
     const c=cookiePage(p)
     const ko=c.nameKo||w.match(/([가-힣 ·:]+?쿠키)/)?.[1]
     ;(tiers[rarity]??=[]).push([p.pageid,ko||p.title])
-    if(!c.nameKo||!p.thumbnail||!rarity)issue.push([p.title,!!p.thumbnail,w.split('\n').filter(s=>/korean|쿠키|rarity|^\|.*image/i.test(s)).slice(0,4).map(x=>x.slice(0,95))])
+    if(!c.nameKo||!p.thumbnail||!rarity||!['dragon','epic','rare','common','ancient','legendary','beast','super epic','witch'].includes(rarity.toLowerCase()))issue.push([p.pageid,p.title,!!p.thumbnail,rarity,w.split('\n').find(s=>/korean|쿠키/i.test(s))?.slice(0,145)])
   }
-  for(const [k,v] of Object.entries(tiers))log(k,v)
-  for(let i=0;i<issue.length;i+=10)log('issues',issue.slice(i,i+10))
+  log('counts',Object.entries(tiers).map(([k,v])=>[k,v.length]))
+  log('unknown',issue)
+  log('tiers',Object.fromEntries(Object.entries(tiers).filter(([k])=>!['dragon','epic','rare','common','ancient','legendary','beast','super epic','witch'].includes(k.toLowerCase()))))
+  const nm=s=>s?.replace(/\s/g,'').replace(/쿠키$/,'').replace(/맛$/,'')
+  log('unmatched',existing.filter(x=>!list.some(p=>nm(cookiePage(p).nameKo)===nm(x.nameKo))).map(x=>x.nameKo))
+  log('duplicate',list.map(cookiePage).filter((c,i,v)=>c.nameKo&&v.findIndex(y=>nm(y.nameKo)===nm(c.nameKo))!==i).map(c=>c.nameKo))
 }catch(e){console.error('::error::'+stage+' '+(e.safeCode||e.code||e.name));process.exitCode=1}finally{await db?.end()}
