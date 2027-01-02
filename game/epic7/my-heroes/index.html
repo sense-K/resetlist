@@ -238,7 +238,7 @@
         if (filterStars.size > 0 && !filterStars.has(h.stars)) return false;
         if (filterElements.size > 0 && !filterElements.has(h.element)) return false;
         if (filterClasses.size > 0 && !filterClasses.has(h.heroClass)) return false;
-        if (searchQuery && !h.name.includes(searchQuery)) return false;
+        if (searchQuery && !matchesCharacterName(h.name, searchQuery)) return false;
         return true;
       });
     }

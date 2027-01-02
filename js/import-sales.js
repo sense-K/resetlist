@@ -101,7 +101,8 @@ function parseSales(table){
       if(!text)return items
       for(const pair of text.split('|')){
         const [name,quantity='1',extra]=pair.split(':').map(x=>x.trim())
-        const matches=list.filter(x=>x.nameKo===name)
+        let matches=list.filter(x=>x.nameKo===name)
+        if(kind==='char'&&!matches.length)matches=list.filter(x=>characterSearchKey(x.nameKo)===characterSearchKey(name))
         if(matches.length!==1||extra!==undefined||!/^[1-9]\d{0,8}$/.test(quantity) || (kind==='currency'&&!pair.includes(':')))fail(pair+' 이름과 수량을 확인하세요.')
         const item=matches[0]
         if(items[item.id])fail(name+' 중복')

@@ -271,7 +271,7 @@
       if (filters.bullet && s.BulletType !== filters.bullet) return false
       if (filters.role  && s.TacticRole !== filters.role)  return false
       if (filters.star  && String(s.StarGrade) !== filters.star) return false
-      if (q && !s.Name.toLowerCase().includes(q)) return false
+      if (q && !matchesCharacterName(s.Name, q)) return false
       return true
     })
 

@@ -79,13 +79,13 @@
     'nikke':       ['SSS','SS','S','A','B','C'],
     'genshin':     ['SS','S','A','B','C','D','E','F'],
     'bluearchive': ['아비도스','게헨나','밀레니엄 사이언스','트리니티','백귀야행','산해경','붉은겨울','발키리','SRT','아리우스','하이랜더','와일드헌트','사쿠가와','토키와다이','기타'],
-    'cookie-run':  ['위치','비스트','에인션트 각성','에인션트','레전더리','드래곤','슈퍼에픽','에픽','레어','커먼'],
+    'cookie-run':  ['위치','비스트','에인션트 각성','에인션트','레전더리','드래곤','슈퍼에픽','스페셜','에픽','레어','커먼','마이쿠키'],
   }
   const GRADE_DOT_COLOR = {
     'SSS':'#c026d3','SS':'#ea580c','S':'#d97706','A':'#7c3aed','B':'#3b82f6','C':'#9ca3af',
     '위치':'#7c3aed','비스트':'#334155','에인션트 각성':'#d97706',
     '에인션트':'#b45309','레전더리':'#ea580c','드래곤':'#059669',
-    '슈퍼에픽':'#7c3aed','에픽':'#3b82f6','레어':'#22c55e','커먼':'#9ca3af',
+    '스페셜':'#db2777','마이쿠키':'#64748b','슈퍼에픽':'#7c3aed','에픽':'#3b82f6','레어':'#22c55e','커먼':'#9ca3af',
     '5성':'#ea580c','4성':'#7c3aed','UE':'#c026d3','E':'#ea580c','SR':'#7c3aed','R':'#3b82f6',
   }
 
@@ -135,7 +135,7 @@
 
   function filterCharsBySearch(term) {
     const filtered = term.trim()
-      ? allFilterChars.filter(c => c.nameKo.includes(term.trim()))
+      ? allFilterChars.filter(c => matchesCharacterName(c.nameKo, term))
       : allFilterChars
     renderCharFilterGrid(filtered)
   }
